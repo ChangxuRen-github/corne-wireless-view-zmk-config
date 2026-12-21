@@ -9,6 +9,38 @@
 #include <dt-bindings/zmk/keys.h>
 
 / {
+    macros {
+        // Opens the macOS clipboard history: Cmd + Space (Spotlight), a short pause, then Cmd + 4.
+        clip_hist: clip_hist {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            wait-ms = <250>;
+            tap-ms = <40>;
+            bindings = <&kp LG(SPACE)>, <&kp LG(N4)>;
+        };
+    };
+
+    combos {
+        compatible = "zmk,combos";
+
+        // Raise and Lower pressed at the same moment switch on the System layer for as long as both are held.
+        // Not in the middle of typing: only if no other key was pressed in the 300 ms before.
+        system {
+            timeout-ms = <75>;
+            require-prior-idle-ms = <300>;
+            key-positions = <36 41>;
+            bindings = <&mo 3>;
+        };
+
+        // Forget the pairing: on the System layer only, V and B pressed together. Neither key does it alone.
+        clear_pairing {
+            timeout-ms = <50>;
+            key-positions = <28 29>;
+            layers = <3>;
+            bindings = <&bt BT_CLR>;
+        };
+    };
+
     keymap {
         compatible = "zmk,keymap";
 
@@ -22,7 +54,7 @@
             label = "Base";
             bindings = <
 &kp TAB    &kp Q  &kp W  &kp E  &kp R          &kp T       &kp Y    &kp U      &kp I      &kp O    &kp P     &kp RIGHT_ALT
-&kp LCTRL  &kp A  &kp S  &kp D  &kp F          &kp G       &kp H    &kp J      &kp K      &kp L    &kp SEMI  &kp SQT
+&mt LCTRL ESC  &kp A  &kp S  &kp D  &kp F          &kp G       &kp H    &kp J      &kp K      &kp L    &kp SEMI  &kp SQT
 &kp LSHFT  &kp Z  &kp X  &kp C  &kp V          &kp B       &kp N    &kp M      &kp COMMA  &kp DOT  &kp FSLH  &kp RIGHT_SHIFT
                          &mo 2  &kp BACKSPACE  &kp LGUI    &kp RET  &kp SPACE  &mo 1
             >;
@@ -39,7 +71,7 @@
             bindings = <
 &kp ESCAPE        &kp F1           &kp F2       &kp F3         &kp F4             &kp F5        &kp F6        &kp F7    &kp F8          &kp F9        &kp F10          &kp F11
 &kp LEFT_CONTROL  &kp N1           &kp N2       &kp N3         &kp N4             &kp N5        &kp N6        &kp N7    &kp N8          &kp N9        &kp N0           &kp F12
-&trans            &kp LS(LC(TAB))  &kp LC(TAB)  &kp PAGE_DOWN  &kp PAGE_UP        &bt BT_CLR    &bt BT_SEL 0  &kp LEFT  &kp DOWN_ARROW  &kp UP_ARROW  &kp RIGHT_ARROW  &bt BT_SEL 1
+&trans            &kp LS(LC(TAB))  &kp LC(TAB)  &kp PAGE_DOWN  &kp PAGE_UP        &kp RIGHT_ALT &kp DOT       &kp LEFT  &kp DOWN_ARROW  &kp UP_ARROW  &kp RIGHT_ARROW  &kp DEL
                                                 &trans         &kp LA(BACKSPACE)  &trans        &trans        &trans    &trans
             >;
         };
@@ -53,10 +85,28 @@
 
             label = "Raise";
             bindings = <
-&kp ESCAPE  &kp EXCL           &kp AT           &kp HASH         &kp DLLR      &kp PRCNT        &kp CARET      &kp LEFT_PARENTHESIS  &kp RIGHT_PARENTHESIS  &trans    &trans             &kp UNDER
-&kp CAPS    &kp KP_DIVIDE      &kp KP_MULTIPLY  &kp KP_SUBTRACT  &kp KP_PLUS   &kp KP_EQUAL     &kp AMPERSAND  &kp LEFT_BRACKET      &kp RIGHT_BRACKET      &kp EXCL  &kp PIPE           &kp GRAVE
+&kp ESCAPE  &kp LGUI           &kp AT           &kp HASH         &kp DLLR      &kp PRCNT        &kp CARET      &kp LEFT_PARENTHESIS  &kp RIGHT_PARENTHESIS  &trans    &trans             &kp UNDER
+&kp CAPS    &kp KP_DIVIDE      &kp KP_MULTIPLY  &kp MINUS        &kp KP_PLUS   &kp EQUAL        &kp AMPERSAND  &kp LEFT_BRACKET      &kp RIGHT_BRACKET      &kp EXCL  &kp PIPE           &kp GRAVE
 &kp LC(C)   &kp C_VOLUME_DOWN  &kp C_VOLUME_UP  &kp LG(MINUS)    &kp LG(PLUS)  &kp BACKSLASH    &kp PERCENT    &kp LEFT_BRACE        &kp RIGHT_BRACE        &trans    &kp RC(RIGHT_ALT)  &kp TILDE
                                                 &trans           &trans        &trans           &trans         &trans                &trans
+            >;
+        };
+
+        system_layer {
+            // On while Raise and Lower are held, if they were pressed at the same moment (see "combos" above).
+            // Left hand: Q W E R T = Bluetooth profiles 0 to 4. A S D F = previous, play/pause, next, mute. Z X = volume.
+            // V and B pressed together = clear the pairing of the current profile (see "combos" above).
+            // Right hand: window keys. They send the shortcuts recorded in Rectangle on the owner's Mac (the same ones as
+            // Raise + / followed by the same key): U I O = top-left, top half, top-right; J K L = left half, center half,
+            // right half; M , . = bottom-left, bottom half, bottom-right; Y = larger, N = smaller, ; = maximize, ' = restore.
+            // H = clipboard history. / = Chrome split view (Cmd + Option + N).
+
+            label = "System";
+            bindings = <
+&none                 &bt BT_SEL 0          &bt BT_SEL 1          &bt BT_SEL 2          &bt BT_SEL 3          &bt BT_SEL 4          &kp LC(LA(LS(N6)))    &kp LC(LA(LS(N9)))    &kp LC(LA(LS(N0)))    &kp LC(LA(O))         &none                 &none
+&none                 &kp C_PREVIOUS        &kp C_PLAY_PAUSE      &kp C_NEXT            &kp C_MUTE            &none                 &clip_hist            &kp LC(LA(LBKT))      &kp LC(LA(RBKT))      &kp LC(LA(LS(N1)))    &kp LC(LA(LS(N4)))    &kp LC(LA(KP_PLUS))
+&none                 &kp C_VOLUME_DOWN     &kp C_VOLUME_UP       &none                 &none                 &none                 &kp LC(LA(LS(N5)))    &kp LC(LA(LS(LBKT)))  &kp LC(LA(LS(RBKT)))  &kp LC(LA(DOT))       &kp LG(LA(N))         &none
+                                                                  &trans                &none                 &none                 &none                 &none                 &trans
             >;
         };
     };
