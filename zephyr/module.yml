@@ -1,0 +1,4 @@
+name: corne_nice_view_cat
+build:
+  settings:
+    board_root: .

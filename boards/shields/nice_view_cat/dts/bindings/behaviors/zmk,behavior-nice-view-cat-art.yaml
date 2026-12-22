@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+
+description: |
+  Shows the next picture on the nice!view of the keyboard half on which the key is
+  (left half: the next cat, right half: the next still picture).
+
+compatible: "zmk,behavior-nice-view-cat-art"
+
+include: zero_param.yaml
