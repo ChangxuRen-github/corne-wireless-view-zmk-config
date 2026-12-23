@@ -30,5 +30,18 @@
             #binding-cells = <0>;
             display-name = "Next screen picture";
         };
+        // A key of the menu (see corne.keymap). Runs on the left half.
+        nvc_menu: nvc_menu {
+            compatible = "zmk,behavior-nice-view-cat-menu";
+            #binding-cells = <1>;
+            display-name = "Menu key";
+        };
+        // Never in a keymap: the left half runs it on the right half to say what to draw.
+        // The node name must be at most 8 characters.
+        nvc_scr: nvc_scr {
+            compatible = "zmk,behavior-nice-view-cat-scr";
+            #binding-cells = <2>;
+            display-name = "Screen message";
+        };
     };
 };

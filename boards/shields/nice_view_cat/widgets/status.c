@@ -15,6 +15,11 @@
  * The cat is a picture on top of the middle block; every key press swaps it. There are several
  * cats (cat_arts[]), each in its room (the pictures of the top and bottom block); the key action
  * &nvc_art on a key of this half steps through them.
+ *
+ * The menu and its timer (nvc_left.h) borrow three places of this screen: the sign of the typing
+ * speed, the wall clock and the box of the layer name. This file asks nvc_left_screen.c what they
+ * show. With the menu closed and no timer the answers are "as always" and every line here draws
+ * what it drew before the menu existed.
  */
 
 #include <zephyr/kernel.h>
@@ -28,6 +33,8 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include "status.h"
 #include "cat_art.h"
 #include "art_store.h"
+#include "nvc_left.h"
+#include "nvc_left_art.h"
 #include <zmk/events/usb_conn_state_changed.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/battery_state_changed.h>
@@ -174,6 +181,13 @@ static void draw_top(lv_obj_t *widget, lv_color_t cbuf[], const struct status_st
     lv_canvas_draw_img(canvas, CAT_CLOCK_X, CAT_SCENE_Y + CAT_CLOCK_Y,
                        room->clock_faces[state->hour % 12], &img_dsc);
 
+    // While a timer is on, its white dial covers the hour dial
+    int dial = nvc_left_dial();
+    if (dial >= 0 && dial < (int)ARRAY_SIZE(nvc_dial)) {
+        lv_canvas_draw_img(canvas, CAT_CLOCK_X, CAT_SCENE_Y + CAT_CLOCK_Y, nvc_dial[dial],
+                           &img_dsc);
+    }
+
     // Rotate canvas
     rotate_canvas(canvas, cbuf);
 }
@@ -188,9 +202,11 @@ static void draw_middle(lv_obj_t *widget, lv_color_t cbuf[], const struct status
     // Draw the middle part of the scene
     lv_canvas_draw_img(canvas, 0, 0, art->mid, &img_dsc);
 
-    // Draw WPM
+    // Draw WPM, or what is left of a timer
     char wpm_text[6] = {};
-    snprintf(wpm_text, sizeof(wpm_text), "%d", state->wpm);
+    if (!nvc_left_sign(wpm_text, sizeof(wpm_text))) {
+        snprintf(wpm_text, sizeof(wpm_text), "%d", state->wpm);
+    }
     draw_text_in(canvas, CAT_WPM_X, CAT_WPM_Y - CAT_MID_ROW, CAT_WPM_W, CAT_WPM_H,
                  &lv_font_unscii_8, wpm_text);
 
@@ -229,9 +245,36 @@ static void draw_bottom(lv_obj_t *widget, lv_color_t cbuf[], const struct status
         name = fallback;
     }
 
+    // A paused timer and the end of a timer take the place of the layer name
+    const lv_font_t *font;
+    uint8_t box = nvc_left_box();
+
+    if (box == NVC_BOX_PAUSED) {
+        name = NVC_W_PAUSED;
+        font = layer_font(name);
+    } else if (box == NVC_BOX_TIME_UP || box == NVC_BOX_TIME_UP_INV) {
+        /* Not layer_font(): in the larger letters these words are as wide as the field and touch
+         * its frame. */
+        name = NVC_W_TIME_UP;
+        font = &lv_font_montserrat_12;
+    } else {
+        font = layer_font(name);
+    }
+
     // One row above the centre: the tail of a y or g otherwise touches the frame under the field
     draw_text_in(canvas, CAT_LAYER_X, CAT_LAYER_Y - CAT_BOT_ROW - 1, CAT_LAYER_W, CAT_LAYER_H,
-                 layer_font(name), name);
+                 font, name);
+
+    // The blink at the end of a timer: every other second the field is light-for-dark
+    if (box == NVC_BOX_TIME_UP_INV) {
+        for (int row = 0; row < CAT_LAYER_H; row++) {
+            lv_color_t *px = &cbuf[(CAT_LAYER_Y - CAT_BOT_ROW + row) * CANVAS_SIZE + CAT_LAYER_X];
+
+            for (int col = 0; col < CAT_LAYER_W; col++) {
+                px[col].full ^= 1;
+            }
+        }
+    }
 
     // Rotate canvas
     rotate_canvas(canvas, cbuf);
@@ -370,13 +413,14 @@ static void cat_swap(struct zmk_widget_status *widget, uint32_t now) {
     lv_timer_resume(widget->cat_rest_timer);
 }
 
-static void cat_keys_work_cb(struct k_work *work) {
+/*
+ * One key press for the cat. The owner's keys come here through cat_keys_work_cb(); at the end of
+ * a timer the cat types by itself and nvc_left_screen.c calls this directly. Returns the LVGL tick
+ * of this press. Runs on the display work queue.
+ */
+uint32_t nice_view_cat_key_now(void) {
     struct zmk_widget_status *widget;
     uint32_t now = lv_tick_get();
-
-    if (atomic_set(&cat_pending_keys, 0) == 0) {
-        return;
-    }
 
     SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
         uint32_t since = now - widget->cat_last_swap;
@@ -392,6 +436,16 @@ static void cat_keys_work_cb(struct k_work *work) {
             lv_timer_reset(widget->cat_rest_timer);
         }
     }
+
+    return now;
+}
+
+static void cat_keys_work_cb(struct k_work *work) {
+    if (atomic_set(&cat_pending_keys, 0) == 0) {
+        return;
+    }
+
+    nice_view_cat_key_now();
 }
 
 K_WORK_DEFINE(cat_keys_work, cat_keys_work_cb);
@@ -405,6 +459,23 @@ static void cat_rest_timer_cb(lv_timer_t *timer) {
         widget->cat_resting = true;
         lv_img_set_src(widget->cat, cat_pose(widget));
         lv_timer_pause(timer);
+    }
+}
+
+/*
+ * Let the cat rest now, without waiting for its timer; but only if the key press with this tick
+ * (see nice_view_cat_key_now()) is still its last one. If the owner typed since, the cat goes on
+ * and rests by its timer as always. Runs on the display work queue.
+ */
+void nice_view_cat_rest_if(uint32_t tick) {
+    struct zmk_widget_status *widget;
+
+    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
+        if (!widget->cat_resting && widget->cat_last_key == tick) {
+            widget->cat_resting = true;
+            lv_img_set_src(widget->cat, cat_pose(widget));
+            lv_timer_pause(widget->cat_rest_timer);
+        }
     }
 }
 
@@ -486,6 +557,51 @@ void nice_view_cat_next_art(void) {
     k_work_submit_to_queue(zmk_display_work_q(), &art_next_work);
 }
 
+/*
+ * The chooser of the menu: show this cat in its room. Only store == true makes it the cat of the
+ * next start; a cat that is only tried leaves the stored number alone, so that the one from before
+ * can come back. Runs on the display work queue.
+ */
+void nice_view_cat_show_art(uint8_t index, bool store) {
+    struct zmk_widget_status *widget;
+
+    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
+        const struct cat_art *art;
+
+        widget->art = index % CAT_ART_COUNT;
+        art = &cat_arts[widget->art];
+        cat_place(widget);
+        draw_top(widget->obj, widget->cbuf, &widget->state, art->room);
+        draw_middle(widget->obj, widget->cbuf2, &widget->state, art);
+        draw_bottom(widget->obj, widget->cbuf3, &widget->state, art->room);
+        if (store) {
+            nice_view_cat_art_set(widget->art);
+        }
+    }
+}
+
+/*
+ * Draw blocks again (NVC_REDRAW_*) when what nvc_left_screen.c answers for them has changed.
+ * Runs on the display work queue.
+ */
+void nice_view_cat_redraw(uint8_t parts) {
+    struct zmk_widget_status *widget;
+
+    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
+        const struct cat_art *art = &cat_arts[widget->art];
+
+        if (parts & NVC_REDRAW_TOP) {
+            draw_top(widget->obj, widget->cbuf, &widget->state, art->room);
+        }
+        if (parts & NVC_REDRAW_MIDDLE) {
+            draw_middle(widget->obj, widget->cbuf2, &widget->state, art);
+        }
+        if (parts & NVC_REDRAW_BOTTOM) {
+            draw_bottom(widget->obj, widget->cbuf3, &widget->state, art->room);
+        }
+    }
+}
+
 /* Redraw the window and the clock when the hour has changed. Runs on the display work queue. */
 static void refresh_clock(void) {
     uint8_t hour = clock_hour();
@@ -495,6 +611,7 @@ static void refresh_clock(void) {
         if (widget->state.hour != hour) {
             widget->state.hour = hour;
             draw_top(widget->obj, widget->cbuf, &widget->state, cat_arts[widget->art].room);
+            nvc_left_hour_changed(hour);
         }
     }
 }
@@ -502,9 +619,10 @@ static void refresh_clock(void) {
 static void clock_timer_cb(lv_timer_t *timer) { refresh_clock(); }
 
 /*
- * Setting the clock: while the layer CONFIG_NICE_VIEW_CAT_CLOCK_LAYER is on, one key moves the
- * clock an hour forward and another an hour back. The key presses are counted here and applied on
- * the display work queue, so that no press is lost and the drawing stays on one thread.
+ * Setting the clock: while the System layer is on (nvc_left_system_layer()), one key moves the
+ * clock an hour forward and another an hour back; the Clock screen of the menu does the same.
+ * The steps are counted here and applied on the display work queue, so that no press is lost and
+ * the drawing stays on one thread.
  *
  * The owner sets the hour only. Each time, the clock is put at half past that hour, so that the
  * hour shown is never more than half an hour off.
@@ -531,6 +649,12 @@ static void clock_keys_work_cb(struct k_work *work) {
 
 K_WORK_DEFINE(clock_keys_work, clock_keys_work_cb);
 
+/* Move the clock by this many hours (+1 or -1). May be called from any thread. */
+void nice_view_cat_clock_step(int hours) {
+    atomic_add(&clock_pending_hours, hours);
+    k_work_submit_to_queue(zmk_display_work_q(), &clock_keys_work);
+}
+
 static int keys_listener(const zmk_event_t *eh) {
     const struct zmk_position_state_changed *ev = as_zmk_position_state_changed(eh);
 
@@ -538,13 +662,16 @@ static int keys_listener(const zmk_event_t *eh) {
         return ZMK_EV_EVENT_BUBBLE;
     }
 
-    if (zmk_keymap_layer_active(CONFIG_NICE_VIEW_CAT_CLOCK_LAYER)) {
+    /* A key that the menu takes moves neither the clock nor the cat. */
+    if (nvc_left_key_blocked(ev->position, ev->timestamp)) {
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+
+    if (zmk_keymap_layer_active(nvc_left_system_layer())) {
         if (ev->position == CONFIG_NICE_VIEW_CAT_CLOCK_HOUR_UP_POSITION) {
-            atomic_inc(&clock_pending_hours);
-            k_work_submit_to_queue(zmk_display_work_q(), &clock_keys_work);
+            nice_view_cat_clock_step(1);
         } else if (ev->position == CONFIG_NICE_VIEW_CAT_CLOCK_HOUR_DOWN_POSITION) {
-            atomic_dec(&clock_pending_hours);
-            k_work_submit_to_queue(zmk_display_work_q(), &clock_keys_work);
+            nice_view_cat_clock_step(-1);
         }
     }
 
@@ -586,6 +713,9 @@ int zmk_widget_status_init(struct zmk_widget_status *widget, lv_obj_t *parent) {
     widget_output_status_init();
     widget_layer_status_init();
     widget_wpm_status_init();
+
+    nvc_left_screen_init();
+    nvc_left_hour_changed(widget->state.hour);
 
     return 0;
 }

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+
+description: |
+  The screen message from the left half to the right half: what the right nice!view draws
+  (the menu, the timer). Never put it on a key. The left half runs it on the right half by
+  name; its two numbers and the key position carry the message.
+
+compatible: "zmk,behavior-nice-view-cat-scr"
+
+include: two_param.yaml

@@ -24,6 +24,7 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include "peripheral_status.h"
 #include "moon_art.h"
 #include "art_store.h"
+#include "nvc_right_glue.h"
 
 static sys_slist_t widgets = SYS_SLIST_STATIC_INIT(&widgets);
 
@@ -51,6 +52,7 @@ static void draw_top(lv_obj_t *widget, lv_color_t cbuf[], const struct status_st
 
     // Rotate canvas
     rotate_canvas(canvas, cbuf);
+    nvc_right_strip_changed(); // the menu's scene shows these pixels too
 }
 
 static void set_battery_status(struct zmk_widget_status *widget,
@@ -95,6 +97,7 @@ static void set_connection_status(struct zmk_widget_status *widget,
     widget->state.connected = state.connected;
 
     draw_top(widget->obj, widget->cbuf, &widget->state);
+    nvc_right_link_changed(state.connected); // without the left half there is no menu to show
 }
 
 static void output_status_update_cb(struct peripheral_status_state state) {
@@ -139,6 +142,20 @@ void nice_view_cat_next_art(void) {
     k_work_submit_to_queue(zmk_display_work_q(), &art_next_work);
 }
 
+/*
+ * A picture was kept in the menu: this one is now the owner's choice. It is shown and stored
+ * exactly as the picture key does it above. Display work queue only (nvc_right_glue.c).
+ */
+void nice_view_cat_keep_picture(uint8_t index) {
+    struct zmk_widget_status *widget;
+
+    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
+        widget->art = index % MOON_PICTURE_COUNT;
+        lv_img_set_src(widget->picture, moon_pictures[widget->art]);
+        nice_view_cat_art_set(widget->art);
+    }
+}
+
 int zmk_widget_status_init(struct zmk_widget_status *widget, lv_obj_t *parent) {
     widget->obj = lv_obj_create(parent);
     lv_obj_set_size(widget->obj, 160, 68);
@@ -155,6 +172,7 @@ int zmk_widget_status_init(struct zmk_widget_status *widget, lv_obj_t *parent) {
     sys_slist_append(&widgets, &widget->node);
     widget_battery_status_init();
     widget_peripheral_status_init();
+    nvc_right_screen_init(widget); // the menu's scene: on top, hidden until the left half asks
 
     return 0;
 }
