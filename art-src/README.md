@@ -2,10 +2,12 @@
 
 The pictures of the shield `nice_view_cat` are drawn as PNG files, pure black and pure white, one PNG pixel for one
 screen pixel. `make.sh` turns them into the four generated files `cat_art.c`, `cat_art.h`, `moon_art.c` and
-`moon_art.h` in `boards/shields/nice_view_cat/widgets/`.
+`moon_art.h` in `boards/shields/nice_view_cat/widgets/`. The pictures of the menu and the timer have their own
+folder, their own rules and four more generated files: see "The menu" below.
 
 To change a picture: edit the PNG file, run `sh art-src/make.sh` (Python 3 with Pillow), and commit the PNG file
-together with the four generated files. A picture must stay pure black and white, without transparent pixels.
+together with the generated files that changed. A picture of the two screens must stay pure black and white, without
+transparent pixels.
 
 ## Left screen
 
@@ -44,13 +46,50 @@ One PNG file of 68 x 140 for each picture; the 20 rows above it belong to the ba
 - `right/9-p2c.png`: Kitten with the surprised fish
 - `right/10-p2cm.png`: Kitten, surprised fish, metallic
 
+## The menu
+
+The menu and the timer have their own pictures, in `menu/`. `make.sh` runs `nv_gen_menu.py`, which turns them into
+four more generated files: `nvc_art.c` and `nvc_art.h` (right screen), `nvc_left_art.c` and `nvc_left_art.h` (left
+screen).
+
+These PNG files are 8-bit grey and hold only three values: 0 is black, 255 is white, and 128 means see-through (the
+screen keeps what is already there). Do not save them in colour or with transparent pixels.
+
+- One file per picture. The candle: `holder`, `flame_a`, `flame_b`, `flame_small`, `wick`, `drip`, `smoke`. The
+  kitten: `dome` (its light), `kitten`, `marks`, `eye_left`, `eye_shut`, `eye_up`, `zzz`. Time up: `awake`,
+  `awake_shut`, `bubble`. The sky of the clock: `sun`, `half_sun`, `moon`. The signs of the top strip:
+  `sign_hourglass`, `sign_pause`. Lists and choosers: `ear`, `chev_up`, `chev_down`, `check`, `arrow_l`, `arrow_r`.
+  The box of the large number: `box`.
+- `digits.png`: the large digits 0 to 9 side by side, each 13 x 21.
+- `font.png`: the letters of the menu side by side, 8 rows tall.
+- `dial.png`: the white dial of a running timer on the left screen at its twelve steps, one under the other, each
+  14 x 14, pure black and white like the hour dials.
+- `menu_art.json`: the list of these files. For each picture: its name, its size and its kind (`white`, `black`, or
+  `two` for both colours). For the letters: the signs, where each one starts in `font.png` and how wide it is. Also
+  the short names of the looks of the left screen (`look_names`) and the number of pictures of the right screen
+  (`right_pictures`).
+
+`box.png` is the one picture without see-through pixels. Only its white pixels are stored; the screen code paints its
+place black first. Its entry in `menu_art.json` says so with `"ground": "black"`.
+
+To change a picture of the menu: edit its PNG file, keep its size, run `sh art-src/make.sh`, and commit the PNG file
+together with `nvc_art.c` (for the dial: `nvc_left_art.c`). A picture of another size, or a new picture, also needs
+its entry in `menu_art.json` and a change in the screen code that draws it.
+
+`nv_gen_menu.py` stops with a message when a PNG file holds another grey value, has another size than its entry
+says, or when a look name does not fit (one or two lines, each at most 8 letters and 56 pixels wide).
+
+The pictures in `menu/` were exported, pixel for pixel, from the simulator page on which the menu was designed.
+
 ## Adding and removing
 
 To add or remove a cat or a picture, add or remove its line in `make.sh`. The order of the lines is the order in which
-the key steps through them.
+you step through them on the keyboard. Then change `menu/menu_art.json` too: `look_names` holds one short name per
+cat, in the order of the `--cute` lines, and `right_pictures` is the number of `--right` lines. `make.sh` stops with a
+message when they do not agree. The menu can step through at most 16 cats and 16 pictures.
 
 To add a room, copy `room/` under a new name, redraw its PNG files and leave its `fields.json` as it is (all rooms use
 the same places), then write `@` and the new folder name after a cat folder in `make.sh`. The folder named after
 `--b4` is the room of every cat without an `@`; it must stay.
 
-`nv_gen_art4.py` and `make.sh` are under the MIT licence, like the screen code.
+`nv_gen_art4.py`, `nv_gen_menu.py` and `make.sh` are under the MIT licence, like the screen code.
