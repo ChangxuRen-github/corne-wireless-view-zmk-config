@@ -1,0 +1,47 @@
+/*
+ * Copyright (c) 2022 The ZMK Contributors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+&nice_view_spi {
+    status = "okay";
+    nice_view: ls0xx@0 {
+        compatible = "sharp,ls0xx";
+        spi-max-frequency = <1000000>;
+        reg = <0>;
+        width = <160>;
+        height = <68>;
+    };
+};
+
+/ {
+    chosen {
+        zephyr,display = &nice_view;
+    };
+};
+
+/ {
+    behaviors {
+        // Next picture on the screen of the half on which the key is.
+        // It can run on the right half, so the node name must be at most 8 characters.
+        nvc_art: nvc_art {
+            compatible = "zmk,behavior-nice-view-cat-art";
+            #binding-cells = <0>;
+            display-name = "Next screen picture";
+        };
+        // A key of the menu (see corne.keymap). Runs on the left half.
+        nvc_menu: nvc_menu {
+            compatible = "zmk,behavior-nice-view-cat-menu";
+            #binding-cells = <1>;
+            display-name = "Menu key";
+        };
+        // Never in a keymap: the left half runs it on the right half to say what to draw.
+        // The node name must be at most 8 characters.
+        nvc_scr: nvc_scr {
+            compatible = "zmk,behavior-nice-view-cat-scr";
+            #binding-cells = <2>;
+            display-name = "Screen message";
+        };
+    };
+};
