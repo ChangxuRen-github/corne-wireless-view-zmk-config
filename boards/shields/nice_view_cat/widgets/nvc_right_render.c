@@ -6,7 +6,8 @@
  * This file holds nvc_right_render() itself (the top strip, the picture, the carousel of the right
  * screen with its slide, the flash at time up) and the small drawing routines that the three files
  * of the renderer share; nvc_render.h says what each of them does, pixel by pixel. The other scenes
- * are in nvc_right_render_list.c (lists, the card, About) and nvc_right_render_timer.c (candle, Clock).
+ * are in nvc_right_render_list.c (lists, the two cards, About) and nvc_right_render_timer.c (candle,
+ * Clock).
  *
  * Plain C, no state, no clock: the same view gives the same bytes. The routines take SCREEN
  * coordinates (x 0..67 from the left, y 0..159 from the top, the screen upright) and clip: a pixel
@@ -384,6 +385,9 @@ void nvc_right_render(const struct nvc_right_view *v, const struct nvc_right_gfx
         break;
     case NVC_SCENE_CAR_LEFT:
         nvc_r_scene_car_left(fb, v);
+        break;
+    case NVC_SCENE_CAR_LETTERS:
+        nvc_r_scene_car_letters(fb, v);
         break;
     case NVC_SCENE_CLOCK:
         nvc_r_scene_clock(fb, v);

@@ -15,10 +15,12 @@
  *
  *   HOME, PICTURES   the two lists
  *   CAR_L, CAR_R     the carousel of the left screen (looks), of the right screen (pictures)
+ *   CAR_T            the chooser of the lettering theme of the left screen (the entry FONT of HOME)
  *   SET              the Timer screen while no timer is on: the minutes are chosen
  *   CANDLE           the Timer screen in the two seconds after a start or a "go on": the candle
  *   CHOICES          the Timer screen while a timer is on: its boards (PAUSE ... or GO ON ...)
- *   MARK             a picture was kept in a carousel: its mark shows for half a second, keys wait
+ *   MARK             a picture or a theme was kept (CAR_L, CAR_R, CAR_T): its mark shows for half a
+ *                    second, keys wait
  *   BROKE            a timer was broken off less than a second ago (the candle goes out)
  *
  * Every call does three things, in this order:
@@ -80,7 +82,7 @@ static enum nvc_list nvc_mc_choices(const struct nvc_core *c) {
     return c->tstate == NVC_T_RUNNING ? NVC_LIST_TIMER_RUN : NVC_LIST_TIMER_PAUSED;
 }
 
-/* A number of looks or pictures as the message can carry it: 1 to 16. */
+/* A number of looks, pictures or themes as the message can carry it: 1 to 16. */
 static uint8_t nvc_mc_count(uint8_t n) {
     if (n < 1u) {
         return 1u;
@@ -122,6 +124,25 @@ static uint8_t nvc_mc_look_stored(struct nvc_core *c) {
     return 0u;
 }
 
+static void nvc_mc_theme_show(struct nvc_core *c, uint8_t theme) {
+    if (c->hooks != NULL && c->hooks->theme_show != NULL) {
+        c->hooks->theme_show(c->user, theme);
+    }
+}
+
+static void nvc_mc_theme_keep(struct nvc_core *c, uint8_t theme) {
+    if (c->hooks != NULL && c->hooks->theme_keep != NULL) {
+        c->hooks->theme_keep(c->user, theme);
+    }
+}
+
+static uint8_t nvc_mc_theme_stored(struct nvc_core *c) {
+    if (c->hooks != NULL && c->hooks->theme_stored != NULL) {
+        return (uint8_t)(c->hooks->theme_stored(c->user) % c->cfg.themes);
+    }
+    return 0u;
+}
+
 static void nvc_mc_clock_step(struct nvc_core *c, int hours) {
     if (c->hooks != NULL && c->hooks->clock_step != NULL) {
         c->hooks->clock_step(c->user, hours);
@@ -143,7 +164,7 @@ static struct nvc_frame *nvc_mc_push(struct nvc_core *c, uint8_t screen) {
     struct nvc_frame *f;
 
     if (c->depth >= NVC_STACK_MAX) {
-        return NULL; /* never: the deepest way is HOME, PICTURES, a carousel */
+        return NULL; /* never: the deepest way is HOME, PICTURES, a carousel (HOME, CAR_T is two) */
     }
     f = &c->stack[c->depth++];
     nvc_mc_frame_clear(f);
@@ -159,8 +180,9 @@ static void nvc_mc_pop(struct nvc_core *c) {
     }
 }
 
-/* Leaving a carousel without Enter: the look from before is shown again, the right screen goes back
- * to its stored picture (carRestore() of the preview). After Enter "before" is the kept look. */
+/* Leaving a carousel without Enter: the look or the theme from before is shown again, the right
+ * screen goes back to its stored picture (carRestore() of the preview). After Enter "before" is the
+ * kept look or theme. */
 static void nvc_mc_restore(struct nvc_core *c) {
     struct nvc_frame *f = nvc_mc_top(c);
 
@@ -172,6 +194,9 @@ static void nvc_mc_restore(struct nvc_core *c) {
         nvc_mc_look_show(c, f->before);
     } else if (f->screen == NVC_SCR_CAR_RIGHT) {
         c->right_off = 0;
+    } else if (f->screen == NVC_SCR_CAR_LETTERS) {
+        c->theme_shown = f->before;
+        nvc_mc_theme_show(c, f->before);
     }
 }
 
@@ -234,6 +259,13 @@ static void nvc_mc_go_in(struct nvc_core *c, const struct nvc_frame *list) {
         break;
     case NVC_ITEM_CLOCK:
         (void)nvc_mc_push(c, NVC_SCR_CLOCK);
+        break;
+    case NVC_ITEM_LETTERS: /* FONT: the chooser starts on the stored theme, the one on the screen */
+        f = nvc_mc_push(c, NVC_SCR_CAR_LETTERS);
+        if (f != NULL) {
+            f->before = nvc_mc_theme_stored(c);
+            c->theme_shown = f->before;
+        }
         break;
     case NVC_ITEM_ABOUT:
         (void)nvc_mc_push(c, NVC_SCR_ABOUT);
@@ -409,6 +441,30 @@ static void nvc_mc_key_car_left(struct nvc_core *c, struct nvc_frame *f, enum nv
     }
 }
 
+/* CAR_T, the chooser of the lettering theme: as CAR_L. Left and Right show the next theme on the
+ * left screen without storing it. Enter stores the theme that is shown and starts MARK; from then
+ * on nothing can give it up ("before" is the kept theme). */
+static void nvc_mc_key_car_letters(struct nvc_core *c, struct nvc_frame *f, enum nvc_input in,
+                                   int64_t now) {
+    switch (in) {
+    case NVC_IN_LEFT:
+    case NVC_IN_RIGHT:
+        c->theme_shown = nvc_mc_round(c->theme_shown, c->cfg.themes, in == NVC_IN_RIGHT ? +1 : -1);
+        nvc_mc_theme_show(c, c->theme_shown);
+        break;
+    case NVC_IN_ENTER:
+        nvc_mc_theme_keep(c, c->theme_shown);
+        f->before = c->theme_shown;
+        c->ack_until_ms = now + NVC_MARK_MS;
+        break;
+    case NVC_IN_ESC:
+        nvc_mc_back(c);
+        break;
+    default: /* Up, Down: nothing */
+        break;
+    }
+}
+
 /* CAR_R. The right half is told how many steps ahead of its stored picture the carousel is. Enter:
  * the right half stores that picture when it sees a new keep_epoch (it rides on every message from
  * now on), and the steps start from the new stored picture, so right_off is 0 again. Then MARK. */
@@ -558,6 +614,9 @@ static void nvc_mc_menu_key(struct nvc_core *c, enum nvc_input in, int64_t now) 
     case NVC_SCR_CAR_RIGHT:
         nvc_mc_key_car_right(c, in, now);
         break;
+    case NVC_SCR_CAR_LETTERS:
+        nvc_mc_key_car_letters(c, f, in, now);
+        break;
     case NVC_SCR_TIMER:
         nvc_mc_key_timer(c, f, in, now);
         break;
@@ -614,7 +673,8 @@ static void nvc_mc_earlier(struct nvc_mc_limit *best, int row, bool applies, int
  *   3  ten minutes after time up             no timer
  *   4  two seconds after a start (open)      the menu closes
  *   5  30 seconds after the last menu key    the menu closes
- *   6  the half second of a mark             back to the list PICTURES, ears where they were
+ *   6  the half second of a mark             one list back, ears where they were: PICTURES, or
+ *                                            HOME with its ears on FONT after CAR_T
  */
 static struct nvc_mc_limit nvc_mc_next_limit(const struct nvc_core *c) {
     struct nvc_mc_limit best = {0, NVC_NEVER};
@@ -634,7 +694,7 @@ static void nvc_mc_limit_do(struct nvc_core *c, int row) {
     case 1:
         c->broke_at_ms = NVC_NEVER;
         break;
-    case 2: /* a carousel is given up; a picture that was kept (MARK) stays kept */
+    case 2: /* a carousel is given up; a picture or theme that was kept (MARK) stays kept */
         if (c->depth > 0) {
             nvc_mc_close(c);
         }
@@ -651,7 +711,7 @@ static void nvc_mc_limit_do(struct nvc_core *c, int row) {
     case 5:
         nvc_mc_close(c);
         break;
-    default: /* 6: no restore, the picture was kept */
+    default: /* 6: no restore, the picture or the theme was kept */
         c->ack_until_ms = NVC_NEVER;
         if (c->depth > 1) {
             nvc_mc_pop(c);
@@ -800,6 +860,9 @@ static void nvc_mc_msg_screen(const struct nvc_core *c, struct nvc_msg *m) {
     case NVC_SCR_CAR_RIGHT:
         m->arg = c->right_off;
         break;
+    case NVC_SCR_CAR_LETTERS:
+        m->arg = c->theme_shown;
+        break;
     case NVC_SCR_TIMER:
         if (nvc_mc_timer_mode(c, f) == NVC_MC_CHOICES) {
             m->screen = NVC_SCR_LIST;
@@ -868,6 +931,7 @@ void nvc_core_init(struct nvc_core *c, const struct nvc_core_cfg *cfg,
     c->user = user;
     c->cfg.looks = nvc_mc_count(cfg != NULL ? cfg->looks : 1u);
     c->cfg.pictures = nvc_mc_count(cfg != NULL ? cfg->pictures : 1u);
+    c->cfg.themes = nvc_mc_count(cfg != NULL ? cfg->themes : 1u);
     c->last_key_ms = now_ms;
     c->auto_close_ms = NVC_NEVER;
     c->ack_until_ms = NVC_NEVER;

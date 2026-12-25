@@ -3,9 +3,10 @@
  *
  * nvc_right_render_list.c - the right half's renderer, second file: the scenes made of boards and words.
  *
- *   LIST      the boards of a list; above the two lists of a timer a header line with the time left
- *   CAR_LEFT  the card of the left-screen carousel: its title, the place, the name of the look
- *   ABOUT     the About card: both batteries and the version of the menu
+ *   LIST         the boards of a list; above the two lists of a timer a header line with the time left
+ *   CAR_LEFT     the card of the left-screen carousel: its title, the place, the name of the look
+ *   CAR_LETTERS  the card of the theme chooser (FONT): its title, the place, the name of the theme
+ *   ABOUT        the About card: both batteries and the version of the menu
  *
  * Plain C, no state, no clock. Each scene draws rows 20..159 for the view it is given and nothing in
  * rows 0..19. Every pixel goes through the shared routines of nvc_render.h, which clip to the screen.
@@ -13,10 +14,13 @@
  *
  * Read from the preview's drawList(), listView(), listFirst(), listLast(), timerHeader(), timerItems(),
  * headerPlan(), board(), kittenBelow(), drawCarLeft() and drawAbout() (nvc_menu_def.h says what "the
- * preview" is).
+ * preview" is). The card of the theme chooser came with version 2 of the menu: drawCarLetters() of the
+ * simulator page.
  */
 
 #include "nvc_render.h"
+
+#include "nvc_letters_themes.h" /* the list of the themes: NVC_THEME_COUNT, NVC_THEMES */
 
 /* A timer shows minutes while more than this many whole seconds are left, else seconds. */
 #define NVC_RL_MINUTE_S 60
@@ -251,6 +255,44 @@ void nvc_r_scene_car_left(uint8_t *fb, const struct nvc_right_view *v) {
 
     if (v->look < nvc_look_count) {
         const char *const *name = nvc_look_names[v->look];
+
+        if (name[1] == NULL) {
+            nvc_r_text_c(fb, name[0], NVC_G_CX, NVC_G_CARD_NAME_Y, false);
+        } else {
+            nvc_r_text_c(fb, name[0], NVC_G_CX, NVC_G_CARD_NAME_Y1, false);
+            nvc_r_text_c(fb, name[1], NVC_G_CX, NVC_G_CARD_NAME_Y2, false);
+        }
+    }
+
+    nvc_rl_kitten_below(fb, &nvc_spr_eye_left);
+}
+
+/* ---------------------------------------------------------------- CAR_LETTERS */
+
+/* The name of every theme as its card writes it, by the number of the theme: one or two lines of the
+ * menu's letters (the second is NULL for a name of one line). */
+#define NVC_RL_THEME_CARD_(number, name, card1, card2) [number] = {card1, card2},
+static const char *const nvc_rl_theme_card[NVC_THEME_COUNT][2] = {NVC_THEMES(NVC_RL_THEME_CARD_)};
+#undef NVC_RL_THEME_CARD_
+
+/*
+ * The chooser of the theme (FONT), seen on the right screen: drawCarLetters() of the simulator page.
+ * A chosen board of one line with the title, the place between two arrow heads (or behind the mark of
+ * a kept theme), the name of the theme on one or two lines, and the kitten, which looks over to the
+ * left screen: the theme itself shows there. Place, name and kitten stand where the card above has
+ * them; the board lies in the middle of the rows that the board of two lines takes there.
+ */
+void nvc_r_scene_car_letters(uint8_t *fb, const struct nvc_right_view *v) {
+    nvc_rl_body_dark(fb);
+
+    nvc_rl_board(fb, NVC_G_LCARD_BOARD_TOP, NVC_G_LCARD_BOARD_H, true);
+    nvc_r_text_c(fb, NVC_W_CARD_LETTERS, NVC_G_CX, NVC_G_LCARD_BOARD_TOP + NVC_G_LABEL_DY, true);
+
+    nvc_r_place(fb, v->place, v->place_n, v->kept, NVC_G_CARD_PLACE_Y, NVC_G_CARD_ARROW_L_X,
+                NVC_G_CARD_ARROW_R_X);
+
+    if (v->theme < NVC_THEME_COUNT) {
+        const char *const *name = nvc_rl_theme_card[v->theme];
 
         if (name[1] == NULL) {
             nvc_r_text_c(fb, name[0], NVC_G_CX, NVC_G_CARD_NAME_Y, false);

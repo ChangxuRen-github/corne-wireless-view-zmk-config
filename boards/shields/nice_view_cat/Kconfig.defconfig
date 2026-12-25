@@ -40,9 +40,6 @@ config NICE_VIEW_CAT_LIGHT_STRIP
 if !ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL
 
 config NICE_VIEW_CAT_WIDGET_STATUS
-    select LV_FONT_MONTSERRAT_12
-    select LV_FONT_MONTSERRAT_14
-    select LV_FONT_UNSCII_8
     select ZMK_WPM
 
 endif # !ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL
@@ -94,6 +91,14 @@ config NICE_VIEW_CAT_SYSTEM_LAYER_NAME
 config NICE_VIEW_CAT_MENU_LAYER_NAME
     string "Name (label) of the keymap layer that is on while the menu is open"
     default "Menu"
+
+config NICE_VIEW_CAT_FONT
+    string "Theme of the left screen's font until another one is kept in the menu (FONT)"
+    default "bold-night"
+    help
+      The name of a theme. The names stand in the comment above this setting in
+      config/corne.conf; the list is art-src/letters/letters.json. The build stops if
+      the name is not on the list.
 
 config ZMK_DISPLAY_STATUS_SCREEN_BUILT_IN
     select LV_FONT_MONTSERRAT_26

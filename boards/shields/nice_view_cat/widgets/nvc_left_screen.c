@@ -9,10 +9,12 @@
  *     with nvc_left_sign(), nvc_left_dial() and nvc_left_box() whenever it draws a block;
  *   - when the time is up: the flash (everything below the top strip light-for-dark, three times)
  *     and the cat's own key presses;
- *   - the look that a chooser of the menu shows or keeps.
+ *   - the look that a chooser of the menu shows or keeps, and the theme of the letters that the
+ *     chooser FONT shows or keeps.
  *
  * The menu core (nvc_menu_core.c) runs on the system work queue. It hands over a view (a few
- * numbers) and looks to show; both wait here under a mutex until the display thread takes them.
+ * numbers), looks to show and a theme to show; they wait here under a mutex until the display
+ * thread takes them.
  * nvc_left_present() (nvc_left_pres.c) turns a view and the time into what the screen shows at
  * that moment, and into the time until that changes by itself; one LVGL timer waits for that
  * moment. Nothing is drawn here: status.c draws, this file says what and when.
@@ -32,6 +34,7 @@
 
 #include "nvc_core.h"
 #include "nvc_left.h"
+#include "nvc_letters.h"
 
 /*
  * The frame that LVGL draws is the screen turned: 160 wide and 68 tall, an upright row r is the
@@ -49,11 +52,20 @@ struct nvc_ls_look {
 
 #define NVC_LS_RING 4
 
-/* The mutex guards the newest view and the looks that wait, oldest first. */
+/* The mutex guards the newest view, the looks that wait, oldest first, and the theme that waits. */
 static K_MUTEX_DEFINE(nvc_ls_mutex);
 static struct nvc_left_view nvc_ls_view; /* all zero: no menu, no timer */
 static struct nvc_ls_look nvc_ls_ring[NVC_LS_RING];
 static uint8_t nvc_ls_ring_n;
+
+/*
+ * The theme of a chooser. Simpler than the looks: a theme has no picture to slide and nothing to
+ * see in between, so only the newest one counts. One theme to show and one to keep wait here.
+ */
+static uint8_t nvc_ls_theme;       /* the theme to show ... */
+static bool nvc_ls_theme_due;      /* ... if this is set */
+static uint8_t nvc_ls_theme_keep;  /* the theme to keep ... */
+static bool nvc_ls_theme_keep_due; /* ... if this is set */
 
 /* ---------------------------------------------------------------- display thread only */
 
@@ -242,6 +254,44 @@ static void nvc_ls_look_work_cb(struct k_work *work) {
 
 static K_WORK_DEFINE(nvc_ls_look_work, nvc_ls_look_work_cb);
 
+/*
+ * Carry the waiting theme out. Keep first, show second: so after any run of calls of
+ * nvc_left_screen_theme() the theme on the screen is that of the last call, and the stored theme is
+ * that of the last call with "store". The two blocks with letters are drawn again only if the theme
+ * on the screen is another one than before.
+ */
+static void nvc_ls_theme_work_cb(struct k_work *work) {
+    uint8_t theme, keep, before;
+    bool due, keep_due;
+
+    if (nvc_ls_timer == NULL) {
+        /* The screen is not built yet: the theme waits for nvc_left_screen_init(). */
+        return;
+    }
+
+    k_mutex_lock(&nvc_ls_mutex, K_FOREVER);
+    theme = nvc_ls_theme;
+    due = nvc_ls_theme_due;
+    keep = nvc_ls_theme_keep;
+    keep_due = nvc_ls_theme_keep_due;
+    nvc_ls_theme_due = false;
+    nvc_ls_theme_keep_due = false;
+    k_mutex_unlock(&nvc_ls_mutex);
+
+    before = nvc_letters_theme_number();
+    if (keep_due) {
+        nvc_letters_keep(keep);
+    }
+    if (due) {
+        nvc_letters_show(theme);
+    }
+    if (nvc_letters_theme_number() != before) {
+        nice_view_cat_redraw(NVC_REDRAW_MIDDLE | NVC_REDRAW_BOTTOM);
+    }
+}
+
+static K_WORK_DEFINE(nvc_ls_theme_work, nvc_ls_theme_work_cb);
+
 /* ---------------------------------------------------------------- any thread */
 
 void nvc_left_screen_view(const struct nvc_left_view *v) {
@@ -286,6 +336,21 @@ void nvc_left_screen_look(uint8_t look, bool store) {
     }
 }
 
+void nvc_left_screen_theme(uint8_t theme, bool store) {
+    k_mutex_lock(&nvc_ls_mutex, K_FOREVER);
+    nvc_ls_theme = theme;
+    nvc_ls_theme_due = true;
+    if (store) {
+        nvc_ls_theme_keep = theme;
+        nvc_ls_theme_keep_due = true;
+    }
+    k_mutex_unlock(&nvc_ls_mutex);
+
+    if (zmk_display_is_initialized()) {
+        k_work_submit_to_queue(zmk_display_work_q(), &nvc_ls_theme_work);
+    }
+}
+
 /* ---------------------------------------------------------------- display thread: for status.c */
 
 void nvc_left_screen_init(void) {
@@ -300,11 +365,12 @@ void nvc_left_screen_init(void) {
     lv_timer_pause(nvc_ls_timer);
 
     /*
-     * A view or a look that came before the screen was built is taken now. (With none, the two
-     * work items find nothing to do.)
+     * A view, a look or a theme that came before the screen was built is taken now. (With none,
+     * the three work items find nothing to do.)
      */
     k_work_submit_to_queue(zmk_display_work_q(), &nvc_ls_view_work);
     k_work_submit_to_queue(zmk_display_work_q(), &nvc_ls_look_work);
+    k_work_submit_to_queue(zmk_display_work_q(), &nvc_ls_theme_work);
 }
 
 bool nvc_left_sign(char *buf, size_t len) {

@@ -148,7 +148,8 @@ enum nvc_scene {
     NVC_SCENE_CAR_LEFT = 3,  /* the card */
     NVC_SCENE_CLOCK = 4,
     NVC_SCENE_ABOUT = 5,
-    NVC_SCENE_TIMER = 6      /* the candle scene; which one: "candle" */
+    NVC_SCENE_TIMER = 6,     /* the candle scene; which one: "candle" */
+    NVC_SCENE_CAR_LETTERS = 7 /* the card of the lettering chooser */
 };
 
 enum nvc_strip {
@@ -180,11 +181,12 @@ struct nvc_right_view {
     uint8_t slide_from; /* the picture that leaves */
     int8_t slide_dir;
 
-    /* CAR_RIGHT, CAR_LEFT */
+    /* CAR_RIGHT, CAR_LEFT, CAR_LETTERS */
     uint8_t place;   /* "3" of 3/10 */
     uint8_t place_n; /* "10" */
     bool kept;       /* the half-second mark: no arrow heads, the mark before the place */
     uint8_t look;    /* CAR_LEFT: number of the look, for its name */
+    uint8_t theme;   /* CAR_LETTERS: number of the lettering theme, for its name */
 
     /* LIST */
     uint8_t list; /* enum nvc_list */

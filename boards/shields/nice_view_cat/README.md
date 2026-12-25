@@ -1,8 +1,8 @@
 # nice_view_cat
 
-Screens for the two nice!view displays of this Corne, with a small menu and a timer. It replaces
-ZMK's `nice_view` shield in `build.yaml` and is built for ZMK v0.3 (it uses the drawing calls of
-LVGL 8).
+Screens for the two nice!view displays of this Corne, with a small menu, a timer and a choice of
+fonts for the left screen. It replaces ZMK's `nice_view` shield in `build.yaml` and is built for
+ZMK v0.3 (it uses the drawing calls of LVGL 8).
 
 ## Putting it into the repository
 
@@ -21,7 +21,13 @@ no timer, and both screens are the screens without them.
 The firmware files are then called `corne_left nice_view_adapter nice_view_cat-nice_nano_v2-zmk.uf2`
 and `corne_right nice_view_adapter nice_view_cat-nice_nano_v2-zmk.uf2`. Both halves must carry
 firmware built from the same version of this folder: the left half tells the right half what to
-draw, and the right half ignores a message of another version of the menu.
+draw, and the right half ignores a message of another version of the menu. This is version 2 (the
+entry ABOUT shows it). With two different versions the right screen keeps what it showed: its
+picture, if no timer was on, and nothing new of the menu or of a timer; the left half still opens
+its menu (the box says `MENU`, and the keys type nothing until it is closed). A timer that was on
+when the left half got another version goes on showing on the right screen (the candle, or
+`TIME UP`), and no key reaches it, at the latest until the right half is flashed too or switched
+off and on. So break a timer off before you flash, and flash both halves.
 
 To go back, undo the steps in reverse order: first take the layer `Menu` and every `&nvc_menu`
 (and `&nvc_art`, if a key still has it) out of the keymap, then write `nice_view` in `build.yaml`
@@ -45,12 +51,22 @@ again. The folders can stay. Before deleting them, remove any `CONFIG_NICE_VIEW_
   There are several cats to step through; each one sits in its room, so a cat can bring another
   drawing of the window, the clock and the layer box. When a timer is up the cat types by itself
   for ten seconds. A key that the menu takes does not move the cat.
-- The number of the selected computer (1 to 5) and, at the bottom, the name of the layer. The
-  name is drawn on one line. About eight letters of average width fit (`Function`, `Lower 2`).
-  A longer name is cut off without a sign (`Adjustment` shows as `Adjustme`); of two words that
-  do not fit together only the first is shown (`Media Keys` shows as `Media`).
-  The box says `Menu` while the menu is open, `Paused` while a timer is paused and the menu is
-  closed, and `Time up` when a timer is up.
+- The number of the selected computer (1 to 5) and, at the bottom, a box with the name of the
+  layer, in capitals: the text after `label` of the highest layer that is on. In the keymap of
+  this repository the layer at rest has the label `Mac`, so the box says `MAC`. A layer without
+  a label shows as `LAYER` and its number.
+  The box says `MENU` while the menu is open, `PAUSED` while a timer is paused and the menu is
+  closed, and `TIME UP` when a timer is up.
+- The word in the box, the hanging sign and the number of the computer are written in the font
+  that you chose. Each font is called a theme; you pick one in the menu (FONT, see below). A theme
+  has its own letters, drawn dot by dot for this screen, and says whether they stand dark on
+  light or light on dark. No font of LVGL is used for them.
+  The name in the box stands on one line. In small letters about eight letters of average width
+  fit (`FUNCTION`, `LOWER 2`). A theme with heavy letters has room for about six (`SYSTEM`) and
+  writes a longer name in its small letters. A name that is still too wide loses its two ends,
+  without a sign (`ADJUSTMENT`). The letters are capitals, digits and, in some themes, a few
+  signs; a sign that a theme does not have is left blank. Layer names are written in plain
+  letters (ASCII).
 
 **Right half**
 
@@ -60,7 +76,8 @@ again. The folders can stay. Before deleting them, remove any `CONFIG_NICE_VIEW_
 - While the menu is open: the menu. While a timer is on and the menu is closed: a candle that
   burns down, and the time left under it.
 
-With the menu closed and no timer, both screens are the screens without the menu, pixel for pixel.
+With the menu closed and no timer, the right screen shows its picture and nothing of the menu,
+and the left screen its room, with its words and numbers in the letters of the theme.
 
 ## Keys
 
@@ -97,7 +114,7 @@ chosen in the menu.
 
 ## The menu
 
-The menu shows on the right screen. The first list has four entries. Up and down move the two
+The menu shows on the right screen. The first list has five entries. Up and down move the two
 cat ears to an entry. Enter or right goes in. Esc goes one step back; on the first list it closes
 the menu.
 
@@ -106,7 +123,8 @@ the menu.
 | PICTURES | LEFT SCREEN and RIGHT SCREEN. Left and right step through the cats of the left screen or the pictures of the right screen; the screen shows each one at once. Enter keeps the one shown (a mark shows for half a second). Esc brings back the one from before. |
 | TIMER | Up or right: five minutes more; down or left: five minutes less (5 to 60; 10 after a restart). Enter starts the timer: a candle burns down. Two seconds later the menu closes by itself and the keys type again. A menu key in these two seconds brings up the timer's list instead. |
 | CLOCK | The hour of the keyboard's own clock. Up: one hour forward; down: one hour back. |
-| ABOUT | The battery of both halves and the version of the menu (`MENU V1`). |
+| FONT | The font of the left screen: the word in the box, the hanging sign and the number of the computer. Each font is called a theme. Left and right step through the themes, round and round; the left screen shows each one right away, and a card on the right screen says FONT, the place (for example 4/4) and the name of the theme. Enter keeps the one shown (a mark shows for half a second). Esc brings back the one from before. While you choose, the box says `MENU`, because the menu is open; close the menu to see the word at rest. |
+| ABOUT | The battery of both halves and the version of the menu (`MENU V2`). |
 
 While a timer is on, the top-left key with Raise and Lower held opens a list for it:
 PAUSE, +5 MIN, -5 MIN, CANCEL while it runs (never more than 60 minutes, never less than one),
@@ -115,7 +133,7 @@ once, from anywhere: the candle goes out, and a second later the right screen sh
 again.
 
 When the time is up the lights go on in the candle's room, both screens flash three times, the cat
-types for ten seconds and the layer box says `Time up`. The top-left key or the Ctrl key, with
+types for ten seconds and the layer box says `TIME UP`. The top-left key or the Ctrl key, with
 Raise and Lower held, ends it. It ends by itself after ten minutes.
 
 Good to know:
@@ -124,9 +142,14 @@ Good to know:
   was chosen, it closes 2 seconds after the last menu key instead, for as long as it stays open.
   It also closes when a timer is up, and a few seconds after the right half is switched off or
   out of reach.
+- If the menu closes while you choose a theme (by itself, by the top-left key with Raise and
+  Lower held, because a timer is up or because the right half is out of reach), the theme from
+  before is back. With a timer on, the menu opens on the timer's list: press Esc, then go down
+  to FONT.
 - While the menu is open no key reaches the computer.
-- The cat and the picture kept in the menu are stored 5 seconds after the choice and are still
-  there after the keyboard was switched off (the "settings reset" firmware clears them). The
+- The cat, the picture and the theme kept in the menu are stored 5 seconds after the choice and
+  are still there after the keyboard was switched off (the "settings reset" firmware clears them;
+  the theme is then the one of `config/corne.conf` again, see the options below). The
   timer, the minutes set and the hour of the clock are not stored: after a restart of the left
   half there is no timer, 10 minutes are set and the clock shows 12:00.
 - The right half counts the seconds of a timer by itself. If the left half is switched off while
@@ -180,6 +203,7 @@ They go into `config/corne.conf`. All are optional.
 | `CONFIG_NICE_VIEW_CAT_MENU_SLIDE` | `y` | `y`: the pictures of the right screen slide when you step through them in the menu; `n`: they change in one step (for a screen on which the slide smears) |
 | `CONFIG_NICE_VIEW_CAT_SYSTEM_LAYER_NAME` | `"System"` | name (`label`) of the keymap layer on which the clock keys and the menu key work |
 | `CONFIG_NICE_VIEW_CAT_MENU_LAYER_NAME` | `"Menu"` | name (`label`) of the keymap layer that is on while the menu is open; if no layer has this name there is no menu |
+| `CONFIG_NICE_VIEW_CAT_FONT` | `"bold-night"` | name of the theme that the left screen shows until another one is kept in the menu (FONT). Once a theme is kept in the menu, the menu's choice counts and this line is no longer looked at. The names of the themes stand in the comment above this line in `config/corne.conf`. Write the name between the quotation marks, exactly as it stands there. If the name is not a theme, the build of both halves stops with a sentence that lists the right names |
 
 ## Files
 
@@ -212,7 +236,8 @@ The menu and the timer, left half (it decides everything):
 - `widgets/nvc_left.c`: joins the menu to the keyboard: the keys, the layer `Menu`, the alarm for
   the next moment at which something happens, the message to the right half.
 - `widgets/nvc_left_screen.c`: draws the timer's parts of the left screen (sign, dial, layer box,
-  the flash at the end), lets the cat type when the time is up, and shows the cat of the chooser.
+  the flash at the end), lets the cat type when the time is up, and shows the cat or the theme of
+  a chooser.
 - `widgets/behavior_menu.c`: the key action `&nvc_menu`. It always runs on the left half, also for
   a key of the right half.
 - `widgets/nvc_link.c`: tells the menu when the right half connects and when it goes away.
@@ -232,6 +257,24 @@ The menu and the timer, right half (it draws what the left half says):
 
 The four generated files of the menu are made from the files in `art-src/menu/` by
 `art-src/nv_gen_menu.py` (`sh art-src/make.sh` runs it too). Do not edit them by hand.
+
+The font of the left screen and its themes:
+
+- `widgets/nvc_letters.h`, `nvc_letters.c`: write the word in the box, the hanging sign and the
+  number of the computer in the letters of the theme that is shown, and know which theme that
+  is. Left half. Plain C without ZMK and without LVGL.
+- `widgets/nvc_letters_store.c`: remembers the theme that was kept in the menu. Left half.
+- `widgets/nvc_letters_data.c`: the letters of every theme, and which of them each theme uses
+  where. Left half. Generated.
+- `widgets/nvc_letters_themes.h`: the list of the themes: how many, their order, their names.
+  Both halves: the left half draws them, the right half writes a theme's name on the card of
+  FONT. Generated.
+- `widgets/nvc_letters_themes.cmake`: the same names for `CMakeLists.txt`, which stops the build
+  when `CONFIG_NICE_VIEW_CAT_FONT` names no theme of the list. Generated.
+
+The three generated files of the themes are made from `art-src/letters/letters.json` by
+`art-src/nv_gen_letters.py` (`sh art-src/make.sh` runs it too). Do not edit them by hand. The
+README in `art-src` says how to change a letter and how to take a theme out.
 
 The rest:
 

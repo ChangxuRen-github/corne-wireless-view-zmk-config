@@ -97,6 +97,12 @@
 #define NVC_G_CARD_NAME_Y1 80     /* ... or on two */
 #define NVC_G_CARD_NAME_Y2 90
 
+/* ---- the card of the theme chooser (FONT): drawCarLetters(). The place, its arrow heads, the name on
+ *      one or two lines (NVC_G_CARD_NAME_Y, or _Y1 and _Y2) and the kitten are those of the card above. */
+#define NVC_G_LCARD_BOARD_TOP 35  /* a chosen board of one line with ears; its word at +6. It lies in the
+                                     middle of the rows 30..59 that the board of the card above takes */
+#define NVC_G_LCARD_BOARD_H 20
+
 /* ---- the box with a large number: numberBox() */
 #define NVC_G_BOX_Y 120           /* the picture "box" (desk line and box), 68 x 40 */
 #define NVC_G_BOX_EAR_Y 122       /* with ears: rows 122..125 are cleared first, then the two ears */

@@ -15,7 +15,12 @@
 
 #include "nvc_right.h"
 
-#include "nvc_art.h" /* nvc_look_count */
+#include "nvc_art.h"            /* nvc_look_count */
+#include "nvc_letters_themes.h" /* NVC_THEME_COUNT: the list of the themes of the left screen's font */
+
+/* The number of a theme travels in the message as it is and divides here: 1 to 16 themes, as the
+ * message's comment says (nvc_msg.h). Another count stops the build. */
+typedef char nvc_rs_must_themes[(NVC_THEME_COUNT >= 1 && NVC_THEME_COUNT <= 16) ? 1 : -1];
 
 /* A step of the carousel is there this long after it began (two pictures on the way). */
 #define NVC_RS_SLIDE_END_MS (NVC_SLIDE_STEPS * NVC_SLIDE_MS)
@@ -374,6 +379,13 @@ static void nvc_rs_view_menu(const struct nvc_right_state *s, uint8_t screen, ui
         v->place = (uint8_t)(v->look + 1);
         v->place_n = nvc_look_count;
         v->kept = s->kept;
+        break;
+    case NVC_SCR_CAR_LETTERS: /* the chooser of the theme (FONT): a card, as for the looks */
+        v->scene = NVC_SCENE_CAR_LETTERS;
+        v->theme = (uint8_t)(s->arg % NVC_THEME_COUNT);
+        v->place = (uint8_t)(v->theme + 1);
+        v->place_n = NVC_THEME_COUNT;
+        v->kept = s->kept; /* the mark of a kept theme: the left half stores it, this half nothing */
         break;
     case NVC_SCR_CLOCK:
         v->scene = NVC_SCENE_CLOCK;

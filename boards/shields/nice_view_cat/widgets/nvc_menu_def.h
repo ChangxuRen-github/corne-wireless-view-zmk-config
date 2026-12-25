@@ -10,7 +10,8 @@
  * "The preview" in the comments of the menu's files is the simulator page on which the menu was
  * designed; names like kMenu() or tView() are functions of its JavaScript. This file was read from its
  * TREE, TCHOICES, TLABEL, TIMING, TYPING, timerHeader(), setArrow(), leftArrow(), timerItems().
- * The home list has four entries; COMPUTER (MAC / WIN) is not built yet.
+ * The home list has five entries (the fourth is FONT, since version 2; inside the code it is called
+ * LETTERS); COMPUTER (MAC / WIN) is not built yet.
  */
 
 #ifndef NVC_MENU_DEF_H
@@ -23,7 +24,7 @@
 /* Version of this table and of the message between the halves, 1 to 15. Both halves must carry the
  * same number; the right half ignores a message with another number. Raise it whenever a list, a
  * word, a screen number or the message layout changes. It is also the number on the About card. */
-#define NVC_MENU_VERSION 1
+#define NVC_MENU_VERSION 2
 
 /* ---------------------------------------------------------------- keys */
 
@@ -127,7 +128,8 @@ enum nvc_screen {
     NVC_SCR_TIMER = 4,     /* the Timer screen: SET while no timer is on, else the candle scene */
     NVC_SCR_CLOCK = 5,
     NVC_SCR_ABOUT = 6,
-    NVC_SCR_COUNT = 7      /* 7 is kept free for a later "choice" screen (COMPUTER) */
+    NVC_SCR_CAR_LETTERS = 7, /* chooser of the lettering theme of the left screen: a card (version 2) */
+    NVC_SCR_COUNT = 8      /* 8 is kept free for a later "choice" screen (COMPUTER) */
 };
 
 enum nvc_list {
@@ -143,7 +145,7 @@ enum nvc_list {
  * The order inside a list is the order on the screen. To add an entry to a list, add one line here
  * (and say in nvc_menu_core.c where Enter on it leads); at most 15 lines per list.
  * Later, for COMPUTER: one line ROW(COMPUTER, HOME, "COMPUTER", NULL) after TIMER, a list with MAC and
- * WIN, and screen number 7.
+ * WIN, and screen number 8.
  *
  * Careful: HOME, LEFT, RIGHT, PAUSE, PLUS, MINUS and others are also key codes of ZMK (macros of
  * dt-bindings/zmk/keys.h, which status.c and nvc_left.c get through ZMK's headers). That is harmless
@@ -154,6 +156,7 @@ enum nvc_list {
     ROW(PICTURES, HOME, "PICTURES", NULL)             \
     ROW(TIMER, HOME, "TIMER", NULL)                   \
     ROW(CLOCK, HOME, "CLOCK", NULL)                   \
+    ROW(LETTERS, HOME, "FONT", NULL)                  \
     ROW(ABOUT, HOME, "ABOUT", NULL)                   \
     ROW(LEFT, PICTURES, "LEFT", "SCREEN")             \
     ROW(RIGHT, PICTURES, "RIGHT", "SCREEN")           \
@@ -220,6 +223,13 @@ static inline uint8_t nvc_item_line(enum nvc_item item) {
 #define NVC_LIST_ROWS_HEADER 4 /* ... under a header line */
 #define NVC_LIST_MAX_LINES 15
 
+/* What the layer box of the left screen says while the theme chooser (FONT) is open (version 2).
+ * 0: the name of the Menu layer, as on every other screen of the menu (the open menu wins).
+ * 1: the name of layer 0, the word at rest, so that a theme is judged by it.
+ * The simulator page reads this line through def.json. The firmware is built for the value that
+ * stands here when it is built; with 0 no C code reads it. */
+#define NVC_LETTERS_BOX_REST 0
+
 /* ---------------------------------------------------------------- the other words */
 
 /* Right screen, drawn in the menu's own letters (capitals, digits and  ! % + - . / : ?). */
@@ -236,15 +246,17 @@ static inline uint8_t nvc_item_line(enum nvc_item item) {
 #define NVC_W_HEAD_S "S"
 #define NVC_W_CARD_LEFT_1 "LEFT"       /* title of the card of the left-screen carousel */
 #define NVC_W_CARD_LEFT_2 "SCREEN"
+#define NVC_W_CARD_LETTERS "FONT"  /* title of the card of the theme chooser (one line) */
 #define NVC_W_ABOUT_TITLE "CORNE"
 #define NVC_W_ABOUT_LEFT "LEFT"
 #define NVC_W_ABOUT_RIGHT "RIGHT"
-#define NVC_W_ABOUT_VERSION "MENU V1"  /* "MENU V" and NVC_MENU_VERSION; in the preview: PREVIEW */
+#define NVC_W_ABOUT_VERSION "MENU V2"  /* "MENU V" and NVC_MENU_VERSION; in the preview: PREVIEW */
 
-/* Left screen, drawn by LVGL as today's layer names are. "Menu" is not here: it is the label of the
- * Menu layer in corne.keymap. */
-#define NVC_W_PAUSED "Paused"   /* Montserrat 14 by today's rule (54 pixels wide) */
-#define NVC_W_TIME_UP "Time up" /* always Montserrat 12 (in Montserrat 14 it is 60 wide and touches the frame) */
+/* Left screen, written in the letters of the lettering theme (nvc_letters.h), which turns them into
+ * capitals as it does with every layer name. "Menu" is not here: it is the label of the Menu layer in
+ * corne.keymap. */
+#define NVC_W_PAUSED "Paused"
+#define NVC_W_TIME_UP "Time up"
 
 /* The names of the System layer and of the Menu layer are not here: the screen code looks the two
  * layers up by the Kconfig strings CONFIG_NICE_VIEW_CAT_SYSTEM_LAYER_NAME and ..._MENU_LAYER_NAME. */

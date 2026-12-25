@@ -35,6 +35,7 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include "art_store.h"
 #include "nvc_left.h"
 #include "nvc_left_art.h"
+#include "nvc_letters.h"
 #include <zmk/events/usb_conn_state_changed.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/battery_state_changed.h>
@@ -48,6 +49,15 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/endpoints.h>
 #include <zmk/keymap.h>
 #include <zmk/wpm.h>
+
+/*
+ * The words and numbers of the three fields are written by nvc_letters_draw(), straight into the
+ * buffer of a block's canvas before it is turned: one byte a pixel, 1 is seen dark. That only holds
+ * for this colour depth, this canvas size and the looks that the themes know.
+ */
+BUILD_ASSERT(sizeof(lv_color_t) == 1 && CANVAS_SIZE == NVC_LT_BLOCK &&
+                 CAT_ART_COUNT == NVC_LT_LOOKS,
+             "nvc_letters.h: a block is 68 x 68 bytes, one a pixel, and the themes know the looks");
 
 static sys_slist_t widgets = SYS_SLIST_STATIC_INIT(&widgets);
 
@@ -93,46 +103,6 @@ static const lv_img_dsc_t *sky_for_hour(const struct cat_room *room, uint8_t hou
         return room->sky_day;
     }
     return room->sky_night;
-}
-
-/* The layer name: a smaller font when the name is wider than its box. */
-static const lv_font_t *layer_font(const char *name) {
-    lv_point_t size;
-
-    lv_txt_get_size(&size, name, &lv_font_montserrat_14, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-
-    return size.x <= CAT_LAYER_W ? &lv_font_montserrat_14 : &lv_font_montserrat_12;
-}
-
-/*
- * Black text centred in a rectangle that the picture leaves white. Only what fits on one line is
- * drawn; LVGL would put the rest on a second line under the rectangle.
- */
-static void draw_text_in(lv_obj_t *canvas, int x, int y, int w, int h, const lv_font_t *font,
-                         const char *text) {
-    char line[24] = {};
-    uint32_t len = _lv_txt_get_next_line(text, font, 0, w, NULL, LV_TEXT_FLAG_NONE);
-
-    memcpy(line, text, MIN(len, sizeof(line) - 1));
-
-    /* Without the letter that followed it the kept text can be a pixel wider: cut again. */
-    for (;;) {
-        len = _lv_txt_get_next_line(line, font, 0, w, NULL, LV_TEXT_FLAG_NONE);
-        if (len >= strlen(line)) {
-            break;
-        }
-        line[len] = '\0';
-    }
-
-    /* A name cut at a space: without the space, so that what is left stays centred. */
-    for (len = strlen(line); len > 0 && line[len - 1] == ' '; len--) {
-        line[len - 1] = '\0';
-    }
-
-    lv_draw_label_dsc_t label_dsc;
-    init_label_dsc(&label_dsc, SEEN_BLACK, font, LV_TEXT_ALIGN_CENTER);
-    lv_canvas_draw_text(canvas, x, y + (h - lv_font_get_line_height(font)) / 2, w, &label_dsc,
-                        line);
 }
 
 static void draw_top(lv_obj_t *widget, lv_color_t cbuf[], const struct status_state *state,
@@ -202,27 +172,29 @@ static void draw_middle(lv_obj_t *widget, lv_color_t cbuf[], const struct status
     // Draw the middle part of the scene
     lv_canvas_draw_img(canvas, 0, 0, art->mid, &img_dsc);
 
+    // The letters of the theme go straight into the block; the look decides the room (plain, metal)
+    uint8_t look = (uint8_t)(art - cat_arts);
+
     // Draw WPM, or what is left of a timer
     char wpm_text[6] = {};
     if (!nvc_left_sign(wpm_text, sizeof(wpm_text))) {
         snprintf(wpm_text, sizeof(wpm_text), "%d", state->wpm);
     }
-    draw_text_in(canvas, CAT_WPM_X, CAT_WPM_Y - CAT_MID_ROW, CAT_WPM_W, CAT_WPM_H,
-                 &lv_font_unscii_8, wpm_text);
+    nvc_letters_draw((uint8_t *)cbuf, NVC_LFIELD_SIGN, look, CAT_WPM_X, CAT_WPM_Y - CAT_MID_ROW,
+                     CAT_WPM_W, CAT_WPM_H, wpm_text);
 
     // Draw the number of the selected computer
     char profile_text[12] = {};
     snprintf(profile_text, sizeof(profile_text), "%d", state->active_profile_index + 1);
-    draw_text_in(canvas, art->computer_x, art->computer_y - CAT_MID_ROW, art->computer_w,
-                 art->computer_h, art->computer_small ? &lv_font_unscii_8 : &lv_font_montserrat_16,
-                 profile_text);
+    nvc_letters_draw((uint8_t *)cbuf, NVC_LFIELD_COMPUTER, look, art->computer_x,
+                     art->computer_y - CAT_MID_ROW, art->computer_w, art->computer_h, profile_text);
 
     // Rotate canvas
     rotate_canvas(canvas, cbuf);
 }
 
 static void draw_bottom(lv_obj_t *widget, lv_color_t cbuf[], const struct status_state *state,
-                        const struct cat_room *room) {
+                        const struct cat_room *room, uint8_t look) {
     lv_obj_t *canvas = lv_obj_get_child(widget, 2);
 
     lv_draw_rect_dsc_t rect_black_dsc;
@@ -246,24 +218,17 @@ static void draw_bottom(lv_obj_t *widget, lv_color_t cbuf[], const struct status
     }
 
     // A paused timer and the end of a timer take the place of the layer name
-    const lv_font_t *font;
     uint8_t box = nvc_left_box();
 
     if (box == NVC_BOX_PAUSED) {
         name = NVC_W_PAUSED;
-        font = layer_font(name);
     } else if (box == NVC_BOX_TIME_UP || box == NVC_BOX_TIME_UP_INV) {
-        /* Not layer_font(): in the larger letters these words are as wide as the field and touch
-         * its frame. */
         name = NVC_W_TIME_UP;
-        font = &lv_font_montserrat_12;
-    } else {
-        font = layer_font(name);
     }
 
-    // One row above the centre: the tail of a y or g otherwise touches the frame under the field
-    draw_text_in(canvas, CAT_LAYER_X, CAT_LAYER_Y - CAT_BOT_ROW - 1, CAT_LAYER_W, CAT_LAYER_H,
-                 font, name);
+    // The theme paints the box and writes the word; its own "top" says where the word stands
+    nvc_letters_draw((uint8_t *)cbuf, NVC_LFIELD_LAYER, look, CAT_LAYER_X,
+                     CAT_LAYER_Y - CAT_BOT_ROW, CAT_LAYER_W, CAT_LAYER_H, name);
 
     // The blink at the end of a timer: every other second the field is light-for-dark
     if (box == NVC_BOX_TIME_UP_INV) {
@@ -355,7 +320,8 @@ static void set_layer_status(struct zmk_widget_status *widget, struct layer_stat
     widget->state.layer_index = state.index;
     widget->state.layer_label = state.label;
 
-    draw_bottom(widget->obj, widget->cbuf3, &widget->state, cat_arts[widget->art].room);
+    draw_bottom(widget->obj, widget->cbuf3, &widget->state, cat_arts[widget->art].room,
+                widget->art);
 }
 
 static void layer_status_update_cb(struct layer_status_state state) {
@@ -541,7 +507,7 @@ static void art_next_work_cb(struct k_work *work) {
         cat_place(widget);
         draw_top(widget->obj, widget->cbuf, &widget->state, art->room);
         draw_middle(widget->obj, widget->cbuf2, &widget->state, art);
-        draw_bottom(widget->obj, widget->cbuf3, &widget->state, art->room);
+        draw_bottom(widget->obj, widget->cbuf3, &widget->state, art->room, widget->art);
         nice_view_cat_art_set(widget->art);
     }
 }
@@ -573,7 +539,7 @@ void nice_view_cat_show_art(uint8_t index, bool store) {
         cat_place(widget);
         draw_top(widget->obj, widget->cbuf, &widget->state, art->room);
         draw_middle(widget->obj, widget->cbuf2, &widget->state, art);
-        draw_bottom(widget->obj, widget->cbuf3, &widget->state, art->room);
+        draw_bottom(widget->obj, widget->cbuf3, &widget->state, art->room, widget->art);
         if (store) {
             nice_view_cat_art_set(widget->art);
         }
@@ -597,7 +563,7 @@ void nice_view_cat_redraw(uint8_t parts) {
             draw_middle(widget->obj, widget->cbuf2, &widget->state, art);
         }
         if (parts & NVC_REDRAW_BOTTOM) {
-            draw_bottom(widget->obj, widget->cbuf3, &widget->state, art->room);
+            draw_bottom(widget->obj, widget->cbuf3, &widget->state, art->room, widget->art);
         }
     }
 }

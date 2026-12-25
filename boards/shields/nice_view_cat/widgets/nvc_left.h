@@ -7,7 +7,8 @@
  *   nvc_left.c          the SYSTEM WORK QUEUE: the keys of the menu, the menu core, its alarm, the
  *                       Menu layer of the keymap, sending to the right half, the link
  *   nvc_left_screen.c   the DISPLAY THREAD: what the left screen shows of a timer (sign, dial, box),
- *                       the flash and the cat's own keys at time up, the look shown by a chooser
+ *                       the flash and the cat's own keys at time up, the look and the lettering theme
+ *                       shown by a chooser
  *   status.c            today's screen code; it asks nvc_left_screen.c what to draw
  *
  * The two threads share nothing but what passes through the functions marked "any thread".
@@ -65,6 +66,10 @@ void nvc_left_screen_view(const struct nvc_left_view *v);
 /* Any thread (the hooks look_show and look_keep): show this look on the left screen; store == true
  * also stores it as the owner's choice. Calls are carried out in their order; a "store" is never lost. */
 void nvc_left_screen_look(uint8_t look, bool store);
+
+/* Any thread (the hooks theme_show and theme_keep): show this lettering theme on the left screen;
+ * store == true also stores it as the owner's choice. The newest call wins; a "store" is never lost. */
+void nvc_left_screen_theme(uint8_t theme, bool store);
 
 /* ---------------------------------------------------------------- status.c */
 

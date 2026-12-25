@@ -16,7 +16,8 @@
  *   - the link (nvc_link.c) and the hour (status.c) come from other threads: they leave their value
  *     in an atomic variable, and a work item of the system work queue hands it to the core.
  * The core's hooks run inside those calls. The ones that draw only hand their value to the display
- * thread (nvc_left_screen_view(), nvc_left_screen_look(), nice_view_cat_clock_step()).
+ * thread (nvc_left_screen_view(), nvc_left_screen_look(), nvc_left_screen_theme(),
+ * nice_view_cat_clock_step()).
  *
  * Never stuck in menu mode: the Menu layer of the keymap is on exactly while the core says that the
  * menu is open. The core switches it through its hook; every run of the alarm and every key of the
@@ -42,11 +43,14 @@
 #include "moon_art.h" /* for MOON_PICTURE_COUNT only: the header declares, nothing of it is linked */
 #include "nvc_core.h"
 #include "nvc_left.h"
+#include "nvc_letters.h"
 
 /* The message has four bits for a step in the pictures, and so has room for 16 of each kind. */
 BUILD_ASSERT(CAT_ART_COUNT >= 1 && CAT_ART_COUNT <= 16, "at most 16 looks of the left screen");
 BUILD_ASSERT(MOON_PICTURE_COUNT >= 1 && MOON_PICTURE_COUNT <= 16,
              "at most 16 pictures of the right screen");
+/* The same for the themes of the left screen's letters (nvc_core.h: 1 to 16). */
+BUILD_ASSERT(NVC_THEME_COUNT >= 1 && NVC_THEME_COUNT <= 16, "at most 16 themes of the letters");
 
 static struct nvc_core nvc_left_core;
 static bool nvc_left_ready; /* the core was started (nvc_left_init() ran) */
@@ -157,6 +161,22 @@ static void nvc_left_hook_look_keep(void *user, uint8_t look) {
     nvc_left_screen_look(look, true);
 }
 
+/* The theme of the letters: the stored one (with nothing stored, the theme of corne.conf). */
+static uint8_t nvc_left_hook_theme_stored(void *user) {
+    ARG_UNUSED(user);
+    return nvc_letters_stored();
+}
+
+static void nvc_left_hook_theme_show(void *user, uint8_t theme) {
+    ARG_UNUSED(user);
+    nvc_left_screen_theme(theme, false);
+}
+
+static void nvc_left_hook_theme_keep(void *user, uint8_t theme) {
+    ARG_UNUSED(user);
+    nvc_left_screen_theme(theme, true);
+}
+
 static void nvc_left_hook_clock_step(void *user, int hours) {
     ARG_UNUSED(user);
     nice_view_cat_clock_step(hours);
@@ -170,6 +190,9 @@ static const struct nvc_hooks nvc_left_hooks = {
     .look_show = nvc_left_hook_look_show,
     .look_keep = nvc_left_hook_look_keep,
     .clock_step = nvc_left_hook_clock_step,
+    .theme_stored = nvc_left_hook_theme_stored,
+    .theme_show = nvc_left_hook_theme_show,
+    .theme_keep = nvc_left_hook_theme_keep,
 };
 
 /* ---------------------------------------------------------------- the alarm */
@@ -319,6 +342,7 @@ static int nvc_left_init(void) {
     static const struct nvc_core_cfg cfg = {
         .looks = CAT_ART_COUNT,
         .pictures = MOON_PICTURE_COUNT,
+        .themes = NVC_THEME_COUNT,
     };
 
     nvc_left_find_layers();

@@ -84,6 +84,7 @@ void nvc_r_place(uint8_t *fb, uint8_t place, uint8_t place_n, bool kept, int y, 
 /* Each draws its whole body (it first fills what its scene fills) and nothing in rows 0..19. */
 void nvc_r_scene_list(uint8_t *fb, const struct nvc_right_view *v);     /* nvc_right_render_list.c */
 void nvc_r_scene_car_left(uint8_t *fb, const struct nvc_right_view *v); /* nvc_right_render_list.c */
+void nvc_r_scene_car_letters(uint8_t *fb, const struct nvc_right_view *v); /* nvc_right_render_list.c */
 void nvc_r_scene_about(uint8_t *fb, const struct nvc_right_view *v);    /* nvc_right_render_list.c */
 void nvc_r_scene_timer(uint8_t *fb, const struct nvc_right_view *v);    /* nvc_right_render_timer.c */
 void nvc_r_scene_clock(uint8_t *fb, const struct nvc_right_view *v);    /* nvc_right_render_timer.c */

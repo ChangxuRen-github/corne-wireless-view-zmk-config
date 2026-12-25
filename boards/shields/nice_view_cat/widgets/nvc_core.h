@@ -31,7 +31,7 @@
 #include "nvc_msg.h"
 
 #define NVC_NEVER INT64_MAX /* "no such moment" */
-#define NVC_STACK_MAX 3     /* first list -> Pictures -> a carousel */
+#define NVC_STACK_MAX 3     /* first list -> Pictures -> a carousel (first list -> Letters is 2) */
 
 /* ---------------------------------------------------------------- the left screen */
 
@@ -90,11 +90,19 @@ struct nvc_hooks {
     void (*look_keep)(void *user, uint8_t look);
     /* Move the keyboard's clock by +1 or -1 hour, the way the System keys do. */
     void (*clock_step)(void *user, int hours);
+    /* Number of the lettering theme that is stored for the left screen (or, with nothing stored, the
+     * theme of the setting), 0..themes-1. */
+    uint8_t (*theme_stored)(void *user);
+    /* Show this theme on the left screen without storing it (a candidate, or the one from before). */
+    void (*theme_show)(void *user, uint8_t theme);
+    /* Store this theme (it is the one that is shown). */
+    void (*theme_keep)(void *user, uint8_t theme);
 };
 
 struct nvc_core_cfg {
     uint8_t looks;    /* number of looks of the left screen (CAT_ART_COUNT), 1..16 */
     uint8_t pictures; /* number of pictures of the right screen (MOON_PICTURE_COUNT), 1..16 */
+    uint8_t themes;   /* number of lettering themes (NVC_THEME_COUNT), 1..16 */
 };
 
 /* ---------------------------------------------------------------- state (read it, never write it) */
@@ -102,10 +110,11 @@ struct nvc_core_cfg {
 /* One screen of the menu. The preview's screenFor(). */
 struct nvc_frame {
     uint8_t screen; /* NVC_SCR_LIST (list HOME or PICTURES), NVC_SCR_CAR_LEFT, NVC_SCR_CAR_RIGHT,
-                       NVC_SCR_TIMER, NVC_SCR_CLOCK or NVC_SCR_ABOUT */
+                       NVC_SCR_CAR_LETTERS, NVC_SCR_TIMER, NVC_SCR_CLOCK or NVC_SCR_ABOUT */
     uint8_t list;   /* LIST: NVC_LIST_HOME or NVC_LIST_PICTURES */
     uint8_t sel;    /* LIST: the chosen line. TIMER: the chosen board of its list of choices */
-    uint8_t before; /* CAR_LEFT: the look that was on before (Esc brings it back) */
+    uint8_t before; /* CAR_LEFT: the look that was on before (Esc brings it back).
+                       CAR_LETTERS: the theme that was on before */
     bool candle;    /* TIMER: just started or continued: the candle scene shows, not the choices */
 };
 
@@ -134,6 +143,7 @@ struct nvc_core {
 
     /* the pictures */
     uint8_t look_shown; /* CAR_LEFT open: the look on the left screen right now */
+    uint8_t theme_shown; /* CAR_LETTERS open: the lettering theme on the left screen right now */
     uint8_t right_off;  /* CAR_RIGHT open: steps forward from the right half's stored picture */
     uint8_t keep_epoch; /* see nvc_msg.h */
     uint8_t keep_off;

@@ -17,7 +17,7 @@
  *                 4-7    screen       enum nvc_screen
  *                 8-10   tstate       enum nvc_tstate (0 off, 1 running, 2 paused, 3 time up, 4 broken off)
  *                 11-17  arg          depends on screen, see below
- *                 18     kept         a carousel shows the half-second mark of a kept picture
+ *                 18     kept         a carousel or chooser shows the half-second mark of a kept choice
  *                 19-20  keep_epoch   0 = no right-hand picture was kept since the left half started;
  *                                     else 1, 2, 3, 1, ... : one step for every kept right-hand picture
  *                 21-24  keep_off     the steps (0 to 15) that the kept picture was ahead of the stored one
@@ -30,6 +30,8 @@
  *                    LIST          bits 0-3 the chosen line, bits 4-6 enum nvc_list
  *                    CAR_RIGHT     steps forward from the right half's stored picture, 0 to (pictures - 1)
  *                    CAR_LEFT      number of the look that the left screen shows, 0 to (looks - 1)
+ *                    CAR_LETTERS   number of the lettering theme that the left screen shows,
+ *                                  0 to (NVC_THEME_COUNT - 1), in the order of NVC_THEMES (version 2)
  *                    CLOCK         the hour of the keyboard's clock, 0 to 23
  *                    ABOUT         battery of the left half in percent, 0 to 100
  *
@@ -74,7 +76,7 @@ struct nvc_wire {
 
 #define NVC_MSG_TIME_MAX 0x3FFFFFu /* 22 bits: 4,194,303 ms */
 #define NVC_MSG_ARG_MAX 127u
-#define NVC_MSG_KEEP_OFF_MAX 15u   /* so at most 16 right-hand pictures and 16 looks */
+#define NVC_MSG_KEEP_OFF_MAX 15u   /* so at most 16 right-hand pictures, 16 looks and 16 themes */
 
 /* arg of a LIST screen */
 static inline uint8_t nvc_arg_list(enum nvc_list list, uint8_t sel) {
