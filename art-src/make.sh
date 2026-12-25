@@ -1,8 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Writes the eight generated picture files of the screen code from the PNG files in this folder:
+# Writes the eleven generated files of the screen code from the files in this folder:
 # cat_art.c, cat_art.h, moon_art.c, moon_art.h (the two screens), then
-# nvc_art.c, nvc_art.h, nvc_left_art.c, nvc_left_art.h (the menu and the timer, from the folder menu/).
+# nvc_art.c, nvc_art.h, nvc_left_art.c, nvc_left_art.h (the menu and the timer, from the folder menu/), then
+# nvc_letters_data.c, nvc_letters_themes.h, nvc_letters_themes.cmake (the font of the left screen and its
+# themes, from letters/letters.json; the pictures in letters/sheets/ are made again too).
 # Needs Python 3 with Pillow (pip install pillow).
 set -e
 CDPATH= cd -- "$(dirname -- "$0")"
@@ -27,3 +29,4 @@ python3 nv_gen_art4.py --b4 room \
     --right right/10-p2cm.png \
     --out ../boards/shields/nice_view_cat/widgets
 python3 nv_gen_menu.py --menu menu --out ../boards/shields/nice_view_cat/widgets
+python3 nv_gen_letters.py --letters letters --out ../boards/shields/nice_view_cat/widgets

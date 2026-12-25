@@ -3,7 +3,9 @@
 The pictures of the shield `nice_view_cat` are drawn as PNG files, pure black and pure white, one PNG pixel for one
 screen pixel. `make.sh` turns them into the four generated files `cat_art.c`, `cat_art.h`, `moon_art.c` and
 `moon_art.h` in `boards/shields/nice_view_cat/widgets/`. The pictures of the menu and the timer have their own
-folder, their own rules and four more generated files: see "The menu" below.
+folder, their own rules and four more generated files: see "The menu" below. The letters of the left screen's
+words and numbers are not PNG files: they have their own folder and three more generated files: see "The font of
+the left screen and its themes" below.
 
 To change a picture: edit the PNG file, run `sh art-src/make.sh` (Python 3 with Pillow), and commit the PNG file
 together with the generated files that changed. A picture of the two screens must stay pure black and white, without
@@ -81,15 +83,38 @@ says, or when a look name does not fit (one or two lines, each at most 8 letters
 
 The pictures in `menu/` were exported, pixel for pixel, from the simulator page on which the menu was designed.
 
+## The font of the left screen and its themes
+
+The words and numbers of the left screen are written in a font that you choose in the menu (FONT). Each choice is
+called a theme. The themes have their own folder, `letters/`. `make.sh` runs `nv_gen_letters.py`, which turns
+`letters/letters.json` into three more generated files: `nvc_letters_data.c` (left screen), `nvc_letters_themes.h`
+(both screens) and `nvc_letters_themes.cmake` (the names of the themes, for the build).
+
+These are the themes of the left screen's font. `letters.json` holds every letter as a small text picture (`#` is a
+drawn pixel) and says which letters each theme uses in the box, on the hanging sign and for the number of the
+computer. The pictures in `sheets/` show the same letters; they are made from `letters.json`. To change a letter,
+edit its text picture and run `sh art-src/make.sh`. To take a theme out, remove its entry under `themes`, run
+`make.sh`, and correct the names in `config/corne.conf`. Then raise the version of the menu by one
+(`NVC_MENU_VERSION` and the word MENU V2 in `nvc_menu_def.h`) and flash both halves: both must carry the same list.
+The theme called bold-night must stay. A cat that is added or removed also needs its look added to or removed from
+`looks` and `rooms` in `letters/letters.json`; `make.sh` stops with a message when they do not agree.
+
+Commit `letters.json` together with the generated files and the pictures in `sheets/` that changed.
+
+`nv_gen_letters.py` stops with a message, and writes nothing, when `letters.json` cannot be used: for example when a
+letter is wider than 10 pixels, when the name of a theme is longer than 15 letters, or when a name does not fit the
+card of the menu (one or two lines, cut at the first hyphen, each at most 8 letters and 56 pixels wide).
+
 ## Adding and removing
 
 To add or remove a cat or a picture, add or remove its line in `make.sh`. The order of the lines is the order in which
 you step through them on the keyboard. Then change `menu/menu_art.json` too: `look_names` holds one short name per
 cat, in the order of the `--cute` lines, and `right_pictures` is the number of `--right` lines. `make.sh` stops with a
-message when they do not agree. The menu can step through at most 16 cats and 16 pictures.
+message when they do not agree. The menu can step through at most 16 cats and 16 pictures. A cat that is added or
+removed must also be added to or removed from `letters/letters.json`: see the part about the font above.
 
 To add a room, copy `room/` under a new name, redraw its PNG files and leave its `fields.json` as it is (all rooms use
 the same places), then write `@` and the new folder name after a cat folder in `make.sh`. The folder named after
 `--b4` is the room of every cat without an `@`; it must stay.
 
-`nv_gen_art4.py`, `nv_gen_menu.py` and `make.sh` are under the MIT licence, like the screen code.
+`nv_gen_art4.py`, `nv_gen_menu.py`, `nv_gen_letters.py` and `make.sh` are under the MIT licence, like the screen code.
