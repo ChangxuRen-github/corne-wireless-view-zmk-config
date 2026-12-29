@@ -37,13 +37,6 @@ config NICE_VIEW_CAT_WIDGET_STATUS
 config NICE_VIEW_CAT_LIGHT_STRIP
     bool "Battery and connection sign dark on a light strip (off: light on a dark strip)"
 
-if !ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL
-
-config NICE_VIEW_CAT_WIDGET_STATUS
-    select ZMK_WPM
-
-endif # !ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL
-
 # The options below matter on the left half only. They exist on both halves so that they can be
 # set in the shared corne.conf without a warning from the right half's build.
 
@@ -56,6 +49,16 @@ config NICE_VIEW_CAT_HYPER_WPM
     int "Typing speed (words per minute) from which the cat goes hyper"
     range 1 255
     default 80
+
+config NICE_VIEW_CAT_WPM_WINDOW_MS
+    int "Typing speed: the time in milliseconds that is counted (always the newest: a sliding window)"
+    range 1000 10000
+    default 3000
+
+config NICE_VIEW_CAT_WPM_STEP_MS
+    int "Typing speed: milliseconds between two numbers (the window must be two or more whole steps)"
+    range 100 1000
+    default 500
 
 config NICE_VIEW_CAT_CLOCK_START_HOUR
     int "Hour (0 to 23) that the keyboard's own clock shows after a restart"

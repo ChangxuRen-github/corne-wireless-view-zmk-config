@@ -36,19 +36,18 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include "nvc_left.h"
 #include "nvc_left_art.h"
 #include "nvc_letters.h"
+#include "nvc_wpm.h"
 #include <zmk/events/usb_conn_state_changed.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/battery_state_changed.h>
 #include <zmk/events/ble_active_profile_changed.h>
 #include <zmk/events/endpoint_changed.h>
-#include <zmk/events/wpm_state_changed.h>
 #include <zmk/events/layer_state_changed.h>
 #include <zmk/events/position_state_changed.h>
 #include <zmk/usb.h>
 #include <zmk/ble.h>
 #include <zmk/endpoints.h>
 #include <zmk/keymap.h>
-#include <zmk/wpm.h>
 
 /*
  * The words and numbers of the three fields are written by nvc_letters_draw(), straight into the
@@ -450,8 +449,8 @@ static void set_wpm_status(struct zmk_widget_status *widget, struct wpm_status_s
 
     /*
      * The excited pictures come on at CONFIG_NICE_VIEW_CAT_HYPER_WPM and go off again only below
-     * three quarters of it. ZMK's speed number moves up and down from second to second; without
-     * the gap the cat would change its look every other second at about that speed.
+     * three quarters of it. The speed number moves up and down by a key or two from one step to
+     * the next; without the gap the cat would change its look again and again at about that speed.
      */
     if (state.wpm >= CONFIG_NICE_VIEW_CAT_HYPER_WPM) {
         widget->cat_hyper = true;
@@ -468,12 +467,12 @@ static void wpm_status_update_cb(struct wpm_status_state state) {
 }
 
 struct wpm_status_state wpm_status_get_state(const zmk_event_t *eh) {
-    return (struct wpm_status_state){.wpm = zmk_wpm_get_state()};
+    return (struct wpm_status_state){.wpm = nvc_wpm_get()};
 };
 
 ZMK_DISPLAY_WIDGET_LISTENER(widget_wpm_status, struct wpm_status_state, wpm_status_update_cb,
                             wpm_status_get_state)
-ZMK_SUBSCRIPTION(widget_wpm_status, zmk_wpm_state_changed);
+ZMK_SUBSCRIPTION(widget_wpm_status, nvc_wpm_changed);
 
 /*
  * Several cats. The key action &nvc_art calls nice_view_cat_next_art() on the thread of the key

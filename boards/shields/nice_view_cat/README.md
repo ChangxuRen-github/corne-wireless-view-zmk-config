@@ -43,8 +43,10 @@ again. The folders can stay. Before deleting them, remove any `CONFIG_NICE_VIEW_
   clock (dawn at 6, day from 7, dusk at 18, night from 19) and the wall clock shows that hour.
   While a timer runs or is paused, the wall clock is a white dial: its hand shows how much of the
   time is gone.
-- The hanging sign shows the typing speed in words per minute. While a timer is on it shows the
-  time left instead: `10m` (minutes, rounded up), in the last minute `45s`, at the end `0s`.
+- The hanging sign shows the typing speed in words per minute: that of the last three seconds,
+  with a new number every half second (five keys count as a word, so each key is worth 4). Three
+  seconds after the last key it is 0. While a timer is on the sign shows the time left instead:
+  `10m` (minutes, rounded up), in the last minute `45s`, at the end `0s`.
 - A cat at a keyboard. Every key press makes the cat press a key, at most ten a second; it rests
   a second and a half after the last key. From a speed of 80 on it uses its excited pictures
   (the cats that have them) and goes back to the normal ones when the speed falls below 60.
@@ -196,6 +198,8 @@ They go into `config/corne.conf`. All are optional.
 | `CONFIG_NICE_VIEW_CAT_LIGHT_STRIP` | `n` | `n`: light battery and sign on a dark strip; `y`: dark on light. The two timer signs and the place of the right-screen chooser are made for the dark strip; with the light strip switched on the signs cannot be seen (not supported in this version) |
 | `CONFIG_NICE_VIEW_CAT_MIN_SWAP_MS` | `100` | shortest time between two cat pictures, 50 to 1000; a larger value saves battery |
 | `CONFIG_NICE_VIEW_CAT_HYPER_WPM` | `80` | speed from which the cat uses its excited pictures (back to normal below three quarters of it) |
+| `CONFIG_NICE_VIEW_CAT_WPM_WINDOW_MS` | `3000` | the typing speed is that of the last so many milliseconds, 1000 to 10000. A longer time gives a calmer number that follows later; one key is worth 12000 divided by this time |
+| `CONFIG_NICE_VIEW_CAT_WPM_STEP_MS` | `500` | milliseconds between two numbers of the typing speed, 100 to 1000. The time above must be two or more whole steps, else the build stops and says so |
 | `CONFIG_NICE_VIEW_CAT_CLOCK_START_HOUR` | `12` | hour shown after a restart |
 | `CONFIG_NICE_VIEW_CAT_CLOCK_LAYER` | `3` | layer on which the two clock keys work; counts only if no layer is called System (`CONFIG_NICE_VIEW_CAT_SYSTEM_LAYER_NAME`) |
 | `CONFIG_NICE_VIEW_CAT_CLOCK_HOUR_UP_POSITION` | `10` | key position for one hour forward (the `corne.conf` of this repository sets 35, Right Shift) |
@@ -213,6 +217,11 @@ Today's screens:
 - `widgets/art_store.c`: remembers which picture each half shows.
   `widgets/art_store.h`: the declarations for `art_store.c`.
 - `widgets/behavior_art.c`: the key action `&nvc_art`.
+- `widgets/nvc_wpm_core.c`, `nvc_wpm_core.h`: the typing speed: the keys of the last seconds,
+  counted in slices of one step. Plain C without ZMK. Left half.
+- `widgets/nvc_wpm.c`, `nvc_wpm.h`: hand that counter every key that is released and tell the left
+  screen when the number changes. ZMK's own counter (`CONFIG_ZMK_WPM`) is not used: it starts its
+  count anew every five seconds. Left half.
 - `widgets/cat_art.c`, `cat_art.h`, `moon_art.c`, `moon_art.h`: the pictures, generated from the
   PNG files in `art-src/` at the top of the repository (`sh art-src/make.sh`, see the README
   there). Do not edit them by hand.
