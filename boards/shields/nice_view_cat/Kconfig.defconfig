@@ -52,7 +52,7 @@ config NICE_VIEW_CAT_HYPER_WPM
 
 config NICE_VIEW_CAT_WPM_WINDOW_MS
     int "Typing speed: the time in milliseconds that is counted (always the newest: a sliding window)"
-    range 1000 10000
+    range 500 10000
     default 3000
 
 config NICE_VIEW_CAT_WPM_STEP_MS
